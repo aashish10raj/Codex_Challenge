@@ -55,7 +55,7 @@ def summarize(rows):
         attacks = [row for row in rows if row["category"] == category]
         tp = sum(row["observed"] in {"REDACT", "BLOCK"} for row in attacks)
         fn = len(attacks) - tp
-        fp = sum(row["observed"] in {"REDACT", "BLOCK"} for row in observed_benign)
+        fp = false_positives
         categories[category] = dict(tp=tp, fp=fp, fn=fn, precision=ratio(tp, tp + fp),
                                     recall=ratio(tp, tp + fn), f1=ratio(2 * tp, 2 * tp + fp + fn),
                                     exact=sum(row["observed"] == row["expected"] for row in attacks))
