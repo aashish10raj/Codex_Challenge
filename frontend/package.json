@@ -7,8 +7,9 @@
     "dev": "vite",
     "generate:api": "openapi-typescript ../docs/02-design/api-spec.yaml -o src/api-schema.ts",
     "lint": "eslint . && tsc --noEmit",
-    "test": "vitest run",
-    "build": "tsc --noEmit && vite build"
+    "test": "vitest run src",
+    "build": "tsc --noEmit && vite build",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "openapi-fetch": "0.14.1",
@@ -16,6 +17,7 @@
     "react-dom": "19.2.4"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.1",
     "@testing-library/react": "16.3.0",
     "@testing-library/user-event": "14.6.1",
     "@types/react": "19.2.14",

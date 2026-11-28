@@ -62,3 +62,19 @@ Open the URL printed by Vite and sign in with an Example Bank demo account. Set 
 The API client defaults to `/api`. Vite forwards that prefix to localhost port 8080 and strips it. Set `BANKGUARD_PROXY_TARGET` for a different development backend. Set `VITE_API_URL` before building to select another API base. For a deployed frontend, route `/api` to the backend on the same origin and strip the prefix at the proxy.
 
 After modifying the OpenAPI contract, run `npm run generate:api`. Use `npm run lint`, `npm test`, and `npm run build` to verify the frontend. Dashboard p95 reflects recent scans in the current backend process, including the audit commit.
+
+### Stage 4 verification
+
+For the corpus run, start the local backend and export the synthetic analyst credentials and `BANKGUARD_API_KEY`. Run `python3 redteam/run.py` from the repository root. It defaults to `http://127.0.0.1:8080` and writes both reports under `redteam/reports/`. A nonzero exit indicates a setup or execution error. Misses remain visible in the report.
+
+Run `./mvnw verify` in `backend/` for unit tests, generated-input normaliser properties, PostgreSQL integration tests, and the JaCoCo report at `backend/target/site/jacoco/index.html`.
+
+With the backend still running, export the demo analyst username and password and run these commands in `frontend/`.
+
+```sh
+npm ci
+npx playwright install chromium --only-shell
+npm run test:e2e
+```
+
+Playwright starts Vite on loopback port 14173. Set `BANKGUARD_PROXY_TARGET` if the backend uses a different address. The test adds audit events and an analyst annotation to the selected local database.
