@@ -28,9 +28,12 @@ public class Errors {
             status = 400;
         if (failure instanceof AuthenticationException) status = 401;
         String code = switch (status) {
-            case 400, 404, 405, 415 -> "INVALID_REQUEST";
+            case 400, 405, 415 -> "INVALID_REQUEST";
             case 401 -> "UNAUTHENTICATED";
             case 422 -> "POLICY_BLOCKED";
+            case 403 -> "FORBIDDEN";
+            case 404 -> "NOT_FOUND";
+            case 409 -> "ALREADY_OVERRIDDEN";
             case 413 -> "MESSAGE_TOO_LARGE";
             default -> "SCREENING_UNAVAILABLE";
         };

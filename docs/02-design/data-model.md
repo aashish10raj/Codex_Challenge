@@ -32,3 +32,9 @@ erDiagram
 **Append.** Genesis has sequence zero and 32 zero bytes. In a single READ COMMITTED transaction lock the seeded head row with SELECT FOR UPDATE, then read its current sequence and hash. Assign the next sequence, insert the event, update the head, and commit before releasing content. Rollback undoes both writes. Use a bounded lock wait and fail closed on timeout or uncertain commit. Never hold the lock across a scan or upstream call. Restrict direct writes so every app instance uses the same append operation. [PostgreSQL row locks](https://www.postgresql.org/docs/16/explicit-locking.html)
 
 **Verify.** Read head and events in one read-only REPEATABLE READ snapshot. Starting at genesis, check sequence continuity, previous hash, each recomputed digest, then final sequence and digest against the head. Return the first failing sequence, including the first missing sequence for a truncated tail. An empty chain is valid only with its genesis head. A privileged rewrite of both events and head needs an independent checkpoint to detect. External anchoring is deferred.
+
+## Audit operations
+
+Flyway V2 adds event kinds. DECISION uses the existing canonical format. DEMO_BYPASS and FALSE_POSITIVE also hash kind, target_id, reason and actor_hash, including explicit nulls for absent values. DEMO_BYPASS uses direction INPUT, action ALLOW and policy version 0.0.0 as event markers and is excluded from decision statistics. FALSE_POSITIVE references the original event and stores a reason code and the SHA-256 digest of the demo analyst identity. Each non-ALLOW decision can receive one annotation. Later requests continue to use the active policy.
+
+The scheduled verifier writes VALID, TAMPERED, or ERROR into audit_integrity_run, outside the decision chain. It runs every 60 seconds by default. If PostgreSQL is unavailable, recording the run also fails.

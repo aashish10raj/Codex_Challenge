@@ -16,16 +16,16 @@ Malformed encoding candidates remain literal text for scanning. If a recognised 
 
 ## Stage 3B implementation
 
-The input and output endpoints return the action, rule IDs, policy version, and explanations containing fixed reasons and severities. Original UTF-16 spans and confidence values stay in the PII scanner. A transformed-only sensitive match that cannot be safely removed from the original blocks delivery. The proxy pins one policy version across both directions. Audit writes are still pending.
+The input and output endpoints return the action, rule IDs, policy version, and explanations containing fixed reasons and severities. Original UTF-16 spans and confidence values stay in the PII scanner. A transformed-only sensitive match that cannot be safely removed from the original blocks delivery. The proxy pins one policy version across both directions. Stage 3C commits each successful scan decision before returning it.
 
 | Pattern family | Work bound |
 | --- | --- |
 | YAML phrases and heuristic signals | Literal substring comparisons over at most 8 KiB of original text, with at most 16 phrases of 128 characters per configured rule. |
-| Aadhaar and card | Bounded digit groups with one optional separator per group. Run Verhoeff or Luhn only after the structural match. |
+| Aadhaar and card | Bounded digit groups with one optional separator per group. Apply Verhoeff to Aadhaar candidates. Check every complete card length from 13 through 19 at digit boundaries before applying Luhn, including when another numeric field follows. |
 | PAN, IFSC, phone | Fixed-width fields, bounded country code and separator options. |
 | Account and OTP | Fixed labels anchor short separator fields and bounded digit captures. |
 | Email and UPI | Bounded local and domain parts separated by a literal at-sign. Each suffix has a finite length. |
 | Secret tokens | Fixed credential prefixes or labels followed by bounded character classes. |
 | Encoding candidates and whitespace | Possessive character runs and fixed two-digit percent escapes. Decoding is limited to two passes over valid printable UTF-8. |
 
-A bounded worker pool enforces a per-scan deadline (500 ms by default, configurable with `BANKGUARD_SCAN_TIMEOUT_MS`). Overload, timeout, invalid policy, and unexpected errors return a safe 503. Enable the metadata-only mock judge with `BANKGUARD_MOCK_JUDGE=true`. The 50 ms p95 acceptance test measures local HTTP chat, including both scans and authentication.
+A bounded worker pool enforces a per-scan deadline (500 ms by default, configurable with `BANKGUARD_SCAN_TIMEOUT_MS`). Overload, timeout, invalid policy, and unexpected errors return a safe 503. Enable the metadata-only mock judge with `BANKGUARD_MOCK_JUDGE=true`. The 50 ms p95 acceptance test measures local HTTP chat, including both scans, audit commits, and authentication.

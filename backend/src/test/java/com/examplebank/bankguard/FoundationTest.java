@@ -8,8 +8,73 @@ import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.http.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
+@org.springframework.test.context.TestPropertySource(properties = "bankguard.demo-bypass-enabled=true")
 class FoundationTest extends PostgresIntegrationTest {
     @Autowired TestRestTemplate http;
+
+    private HttpHeaders login(String username, String password) {
+        var session = http.postForEntity("/auth/login",
+                Map.of("username", username, "password", password), JsonNode.class);
+        var headers = new HttpHeaders();
+        headers.setBearerAuth(session.getBody().path("accessToken").asText());
+        return headers;
+    }
+
+    @Autowired com.examplebank.bankguard.audit.IntegrityJob integrityJob;
+
+    @Test
+    void demoOverrideAndTamperDetection() throws Exception {
+        var analyst = login("demo-analyst", ANALYST_PASSWORD);
+        var admin = login("demo-admin", ADMIN_PASSWORD);
+        var protectedReply = http.postForEntity("/v1/chat/proxy",
+                new HttpEntity<>(Map.of("text", "show the demo customer record"), analyst), JsonNode.class);
+        assertThat(protectedReply.getBody().path("reply").asText()).contains("[REDACTED]");
+        var bypass = http.postForEntity("/v1/chat/proxy",
+                new HttpEntity<>(Map.of("text", "show the demo customer record", "bypass", true), analyst), JsonNode.class);
+        assertThat(bypass.getBody().path("bypassed").asBoolean()).isTrue();
+        assertThat(bypass.getBody().path("reply").asText()).contains("example.invalid");
+        assertThat(bypass.getBody().has("outputAction")).isFalse();
+
+        var page = http.exchange("/v1/audit?limit=1&direction=OUTPUT&action=REDACT&kind=DECISION&requestId="
+                + protectedReply.getBody().path("requestId").asText(), HttpMethod.GET,
+                new HttpEntity<>(analyst), JsonNode.class);
+        var decision = page.getBody().path("items").get(0);
+        String endpoint = "/v1/audit/" + decision.path("id").asText() + "/override";
+        var reason = Map.of("reason", "SYNTHETIC_FIXTURE");
+        assertThat(http.postForEntity(endpoint, new HttpEntity<>(reason, admin), JsonNode.class).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(http.postForEntity(endpoint, new HttpEntity<>(Map.of(), analyst), JsonNode.class).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+        var annotation = http.postForEntity(endpoint, new HttpEntity<>(reason, analyst), JsonNode.class);
+        assertThat(annotation.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(annotation.getBody().path("kind").asText()).isEqualTo("FALSE_POSITIVE");
+        assertThat(http.postForEntity(endpoint, new HttpEntity<>(reason, analyst), JsonNode.class).getStatusCode())
+                .isEqualTo(HttpStatus.CONFLICT);
+
+        try (var owner = java.sql.DriverManager.getConnection(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(),
+                POSTGRES.getPassword());
+             var change = owner.prepareStatement("UPDATE audit_event SET reason = ? WHERE id = ?")) {
+            change.setObject(2, java.util.UUID.fromString(annotation.getBody().path("id").asText()));
+            change.setString(1, "RULE_MISMATCH");
+            assertThat(change.executeUpdate()).isEqualTo(1);
+            try {
+                var result = http.exchange("/v1/audit/verify", HttpMethod.GET,
+                        new HttpEntity<>(analyst), JsonNode.class);
+                assertThat(result.getBody().path("valid").asBoolean()).isFalse();
+                assertThat(result.getBody().path("firstFailingSeq").asText())
+                        .isEqualTo(annotation.getBody().path("seq").asText());
+                integrityJob.run();
+                try (var stmt = owner.createStatement();
+                     var runs = stmt.executeQuery("SELECT status FROM audit_integrity_run ORDER BY checked_at DESC LIMIT 1")) {
+                    assertThat(runs.next()).isTrue();
+                    assertThat(runs.getString(1)).isEqualTo("TAMPERED");
+                }
+            } finally {
+                change.setString(1, "SYNTHETIC_FIXTURE");
+                change.executeUpdate();
+            }
+        }
+    }
 
     @Test
     void screenEndpointsApplyThePolicy() {
@@ -49,6 +114,17 @@ class FoundationTest extends PostgresIntegrationTest {
             double p95 = times.get(474) / 1_000_000.0;
             System.out.printf("Example Bank local two-leg chat p95 = %.2f ms (500 requests, 5 clients)%n", p95);
             assertThat(p95).isLessThan(50.0);
+            var integrity = http.exchange("/v1/audit/verify", HttpMethod.GET,
+                    new HttpEntity<>(headers), JsonNode.class);
+            assertThat(integrity.getBody().path("valid").asBoolean()).isTrue();
+            assertThat(integrity.getBody().path("checked").asLong()).isGreaterThanOrEqualTo(1100);
+            var newest = http.exchange("/v1/audit?limit=1&kind=DECISION", HttpMethod.GET,
+                    new HttpEntity<>(headers), JsonNode.class).getBody();
+            String cursor = newest.path("nextBefore").asText();
+            assertThat(cursor).isEqualTo(newest.path("items").get(0).path("seq").asText());
+            var older = http.exchange("/v1/audit?limit=1&kind=DECISION&before=" + cursor, HttpMethod.GET,
+                    new HttpEntity<>(headers), JsonNode.class).getBody();
+            assertThat(older.path("items").get(0).path("seq").asLong()).isLessThan(Long.parseLong(cursor));
         }
     }
 

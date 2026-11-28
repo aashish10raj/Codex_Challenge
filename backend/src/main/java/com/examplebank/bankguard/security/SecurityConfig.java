@@ -68,6 +68,7 @@ public class SecurityConfig {
         http.authorizeHttpRequests(a -> a
                 .requestMatchers(HttpMethod.POST, "/auth/login").permitAll()
                 .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
+                .requestMatchers(HttpMethod.POST, "/v1/audit/*/override").hasRole("ANALYST")
                 .requestMatchers(HttpMethod.POST, "/v1/chat/proxy").hasAnyRole("ADMIN","ANALYST")
                 .requestMatchers(HttpMethod.GET, "/v1/audit", "/v1/audit/verify", "/v1/stats", "/v1/policies")
                     .hasAnyRole("ADMIN","ANALYST")

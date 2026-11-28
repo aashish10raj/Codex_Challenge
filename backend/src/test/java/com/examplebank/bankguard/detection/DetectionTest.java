@@ -77,6 +77,27 @@ class DetectionTest {
         assertThat(PiiScanner.luhn("79927398713")).isTrue();
     }
 
+    @Test
+    void cardBoundariesSurviveAdjacentNumericFields() {
+        var scanner = new PiiScanner();
+        for (int length = 13; length <= 19; length++) {
+            String synthetic = checked("4" + "0".repeat(length - 2), false);
+            for (String card : List.of(synthetic, synthetic.substring(0, 4) + "-" + synthetic.substring(4))) {
+                String prefix = "42 ";
+                String text = prefix + card + " 123";
+                assertThat(scanner.scan(text).spans()).contains(new PiiScanner.Span(
+                        prefix.length(), prefix.length() + card.length(), PiiScanner.Type.CARD, .99));
+                for (Direction direction : Direction.values()) {
+                    var result = pipeline.scan(text, direction, policy.snapshot());
+                    assertThat(result.assessment().action()).isEqualTo(Action.BLOCK);
+                    assertThat(result.safeText()).isNull();
+                }
+            }
+        }
+        String longRun = "7" + checked("4" + "0".repeat(17), false);
+        assertThat(scanner.scan(longRun).spans()).noneMatch(span -> span.type() == PiiScanner.Type.CARD);
+    }
+
     private static String checked(String body, boolean verhoeff) {
         for (int i = 0; i < 10; i++) {
             String s = body + i;
