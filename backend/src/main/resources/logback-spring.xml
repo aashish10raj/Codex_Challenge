@@ -1,0 +1,8 @@
+<configuration>
+  <appender name="SAFE" class="ch.qos.logback.core.ConsoleAppender">
+    <encoder class="ch.qos.logback.core.encoder.LayoutWrappingEncoder">
+      <layout class="com.examplebank.bankguard.config.SafeJsonLayout"/>
+    </encoder>
+  </appender>
+  <root level="INFO"><appender-ref ref="SAFE"/></root>
+</configuration>

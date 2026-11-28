@@ -8,8 +8,9 @@ paths:
   /v1/screen/input:
     post:
       operationId: "screenInput"
+      security: [{"serviceKey":[]}]
       summary: "Screen one input message without an upstream call"
-      description: "Chat or reviewer role. Commits the decision. A policy block returns decision metadata only. On REDACT the client may use only safeText."
+      description: "SERVICE API key required. Foundation screening returns an ALLOW stub. A policy block returns decision metadata only. On REDACT the client may use only safeText."
       requestBody:
         required: true
         content: {"application/json":{"schema":{"$ref":"#/components/schemas/Message"}}}
@@ -26,8 +27,9 @@ paths:
   /v1/screen/output:
     post:
       operationId: "screenOutput"
+      security: [{"serviceKey":[]}]
       summary: "Screen one output message without an upstream call"
-      description: "Chat or reviewer role. Commits the decision. A policy block returns decision metadata only. On REDACT the client may use only safeText."
+      description: "SERVICE API key required. Foundation screening returns an ALLOW stub. A policy block returns decision metadata only. On REDACT the client may use only safeText."
       requestBody:
         required: true
         content: {"application/json":{"schema":{"$ref":"#/components/schemas/Message"}}}
@@ -45,7 +47,7 @@ paths:
     post:
       operationId: "proxyChat"
       summary: "Screen, call the mock once, then screen its complete reply"
-      description: "Chat or reviewer role. Commit each decision before crossing the boundary. A denial or dependency error returns zero submitted or upstream text."
+      description: "ADMIN or ANALYST JWT required. Commit each decision before crossing the boundary. A denial or dependency error returns zero submitted or upstream text."
       requestBody:
         required: true
         content: {"application/json":{"schema":{"$ref":"#/components/schemas/Message"}}}
@@ -65,7 +67,7 @@ paths:
     get:
       operationId: "listAudit"
       summary: "List sanitised events newest first"
-      description: "Reviewer role required."
+      description: "ADMIN or ANALYST JWT required."
       parameters: [{"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":100,"default":25}},{"name":"before","in":"query","description":"Exclusive sequence cursor from nextBefore. Omit to start at newest.","schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Positive PostgreSQL bigint in decimal."}}]
       responses:
         "200":
@@ -80,7 +82,7 @@ paths:
     get:
       operationId: "verifyAudit"
       summary: "Verify a consistent chain snapshot"
-      description: "Reviewer role required."
+      description: "ADMIN or ANALYST JWT required."
       responses:
         "200":
           description: "Authorised reviewer result."
@@ -93,7 +95,7 @@ paths:
     get:
       operationId: "getStats"
       summary: "Count all committed screening events by action across both directions"
-      description: "Reviewer role required."
+      description: "ADMIN or ANALYST JWT required."
       responses:
         "200":
           description: "Authorised reviewer result."
@@ -106,7 +108,7 @@ paths:
     get:
       operationId: "getPolicy"
       summary: "Read the active policy summary"
-      description: "Reviewer role required."
+      description: "ADMIN or ANALYST JWT required."
       responses:
         "200":
           description: "Authorised reviewer result."
@@ -118,7 +120,7 @@ paths:
   /auth/login:
     post:
       operationId: "login"
-      summary: "Exchange local demo credentials for a 15-minute token"
+      summary: "Exchange local demo credentials for a 15-minute JWT"
       security: []
       requestBody:
         required: true
@@ -133,7 +135,9 @@ paths:
         "429": {"$ref":"#/components/responses/E429"}
         "503": {"$ref":"#/components/responses/E503"}
 components:
-  securitySchemes: {"bearerAuth":{"type":"http","scheme":"bearer","bearerFormat":"opaque"}}
+  securitySchemes:
+    bearerAuth: {"type":"http","scheme":"bearer","bearerFormat":"JWT"}
+    serviceKey: {"type":"apiKey","in":"header","name":"X-API-Key"}
   schemas:
     Action: {"enum":["ALLOW","WARN","REDACT","BLOCK"]}
     Direction: {"enum":["INPUT","OUTPUT"]}
@@ -198,7 +202,7 @@ components:
         accessToken: {"type":"string","minLength":1}
         tokenType: {"const":"Bearer"}
         expiresIn: {"type":"integer","const":900}
-        role: {"enum":["CHAT","REVIEWER"]}
+        role: {"enum":["ADMIN","ANALYST"]}
     AuditEvent:
       type: "object"
       additionalProperties: false
