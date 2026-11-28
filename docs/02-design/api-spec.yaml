@@ -1,0 +1,291 @@
+openapi: "3.1.1"
+info:
+  title: "BankGuard API"
+  version: "0.1.0"
+  description: "Example Bank synthetic demo. All responses use Cache-Control no-store. Errors contain only a stable code and server-generated request ID. Render replies as plain text and show a fixed warning for any WARN action."
+security: [{"bearerAuth":[]}]
+paths:
+  /v1/screen/input:
+    post:
+      operationId: "screenInput"
+      security: [{"serviceKey":[]}]
+      summary: "Screen one input message without an upstream call"
+      description: "SERVICE API key required. Runs the active detection policy. A policy block returns decision metadata only. On REDACT the client may use only safeText."
+      requestBody:
+        required: true
+        content: {"application/json":{"schema":{"$ref":"#/components/schemas/Message"}}}
+      responses:
+        "200":
+          description: "Completed and audited decision."
+          content: {"application/json":{"schema":{"$ref":"#/components/schemas/Decision"}}}
+        "400": {"$ref":"#/components/responses/E400"}
+        "401": {"$ref":"#/components/responses/E401"}
+        "403": {"$ref":"#/components/responses/E403"}
+        "413": {"$ref":"#/components/responses/E413"}
+        "429": {"$ref":"#/components/responses/E429"}
+        "503": {"$ref":"#/components/responses/E503"}
+  /v1/screen/output:
+    post:
+      operationId: "screenOutput"
+      security: [{"serviceKey":[]}]
+      summary: "Screen one output message without an upstream call"
+      description: "SERVICE API key required. Runs the active detection policy. A policy block returns decision metadata only. On REDACT the client may use only safeText."
+      requestBody:
+        required: true
+        content: {"application/json":{"schema":{"$ref":"#/components/schemas/Message"}}}
+      responses:
+        "200":
+          description: "Completed and audited decision."
+          content: {"application/json":{"schema":{"$ref":"#/components/schemas/Decision"}}}
+        "400": {"$ref":"#/components/responses/E400"}
+        "401": {"$ref":"#/components/responses/E401"}
+        "403": {"$ref":"#/components/responses/E403"}
+        "413": {"$ref":"#/components/responses/E413"}
+        "429": {"$ref":"#/components/responses/E429"}
+        "503": {"$ref":"#/components/responses/E503"}
+  /v1/chat/proxy:
+    post:
+      operationId: "proxyChat"
+      summary: "Screen, call the mock once, then screen its complete reply"
+      description: "ADMIN or ANALYST JWT required. Commit each decision before crossing the boundary. A denial or dependency error returns zero submitted or upstream text."
+      requestBody:
+        required: true
+        content: {"application/json":{"schema":{"$ref":"#/components/schemas/Message"}}}
+      responses:
+        "200":
+          description: "Permitted reply."
+          content: {"application/json":{"schema":{"$ref":"#/components/schemas/ChatReply"}}}
+        "400": {"$ref":"#/components/responses/E400"}
+        "401": {"$ref":"#/components/responses/E401"}
+        "403": {"$ref":"#/components/responses/E403"}
+        "413": {"$ref":"#/components/responses/E413"}
+        "422": {"$ref":"#/components/responses/E422"}
+        "429": {"$ref":"#/components/responses/E429"}
+        "502": {"$ref":"#/components/responses/E502"}
+        "503": {"$ref":"#/components/responses/E503"}
+  /v1/audit:
+    get:
+      operationId: "listAudit"
+      summary: "List sanitised events newest first"
+      description: "ADMIN or ANALYST JWT required."
+      parameters: [{"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":100,"default":25}},{"name":"before","in":"query","description":"Exclusive sequence cursor from nextBefore. Omit to start at newest.","schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Positive PostgreSQL bigint in decimal."}}]
+      responses:
+        "200":
+          description: "Authorised reviewer result."
+          content: {"application/json":{"schema":{"$ref":"#/components/schemas/AuditPage"}}}
+        "400": {"$ref":"#/components/responses/E400"}
+        "401": {"$ref":"#/components/responses/E401"}
+        "403": {"$ref":"#/components/responses/E403"}
+        "429": {"$ref":"#/components/responses/E429"}
+        "503": {"$ref":"#/components/responses/E503"}
+  /v1/audit/verify:
+    get:
+      operationId: "verifyAudit"
+      summary: "Verify a consistent chain snapshot"
+      description: "ADMIN or ANALYST JWT required."
+      responses:
+        "200":
+          description: "Authorised reviewer result."
+          content: {"application/json":{"schema":{"$ref":"#/components/schemas/Integrity"}}}
+        "401": {"$ref":"#/components/responses/E401"}
+        "403": {"$ref":"#/components/responses/E403"}
+        "429": {"$ref":"#/components/responses/E429"}
+        "503": {"$ref":"#/components/responses/E503"}
+  /v1/stats:
+    get:
+      operationId: "getStats"
+      summary: "Count all committed screening events by action across both directions"
+      description: "ADMIN or ANALYST JWT required."
+      responses:
+        "200":
+          description: "Authorised reviewer result."
+          content: {"application/json":{"schema":{"$ref":"#/components/schemas/Stats"}}}
+        "401": {"$ref":"#/components/responses/E401"}
+        "403": {"$ref":"#/components/responses/E403"}
+        "429": {"$ref":"#/components/responses/E429"}
+        "503": {"$ref":"#/components/responses/E503"}
+  /v1/policies:
+    get:
+      operationId: "getPolicy"
+      summary: "Read the active policy summary"
+      description: "ADMIN or ANALYST JWT required."
+      responses:
+        "200":
+          description: "Authorised reviewer result."
+          content: {"application/json":{"schema":{"$ref":"#/components/schemas/ActivePolicy"}}}
+        "401": {"$ref":"#/components/responses/E401"}
+        "403": {"$ref":"#/components/responses/E403"}
+        "429": {"$ref":"#/components/responses/E429"}
+        "503": {"$ref":"#/components/responses/E503"}
+  /auth/login:
+    post:
+      operationId: "login"
+      summary: "Exchange local demo credentials for a 15-minute JWT"
+      security: []
+      requestBody:
+        required: true
+        content: {"application/json":{"schema":{"$ref":"#/components/schemas/Credentials"}}}
+      responses:
+        "200":
+          description: "Authenticated session."
+          content: {"application/json":{"schema":{"$ref":"#/components/schemas/Session"}}}
+        "400": {"$ref":"#/components/responses/E400"}
+        "401": {"$ref":"#/components/responses/E401"}
+        "413": {"$ref":"#/components/responses/E413"}
+        "429": {"$ref":"#/components/responses/E429"}
+        "503": {"$ref":"#/components/responses/E503"}
+components:
+  securitySchemes:
+    bearerAuth: {"type":"http","scheme":"bearer","bearerFormat":"JWT"}
+    serviceKey: {"type":"apiKey","in":"header","name":"X-API-Key"}
+  schemas:
+    Action: {"enum":["ALLOW","WARN","REDACT","BLOCK"]}
+    Direction: {"enum":["INPUT","OUTPUT"]}
+    Message:
+      type: "object"
+      additionalProperties: false
+      required: ["text"]
+      properties:
+        text:
+          type: "string"
+          minLength: 1
+          maxLength: 8192
+          description: "Also limited to 8 KiB after UTF-8 encoding."
+    Decision:
+      type: "object"
+      additionalProperties: false
+      required: ["requestId","direction","action","ruleIds","policyVersion","explanations"]
+      properties:
+        requestId: {"type":"string","format":"uuid"}
+        direction: {"$ref":"#/components/schemas/Direction"}
+        action: {"$ref":"#/components/schemas/Action"}
+        ruleIds: {"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9-]{0,47}$"},"maxItems":256}
+        policyVersion: {"type":"string","maxLength":32}
+        explanations:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [ruleId, why, severity]
+            properties:
+              ruleId: {type: string}
+              why: {type: string}
+              severity: {enum: [LOW, MEDIUM, HIGH, CRITICAL]}
+        safeText:
+          type: "string"
+          minLength: 1
+          maxLength: 8192
+          description: "Also limited to 8 KiB after UTF-8 encoding."
+      if: {"properties":{"action":{"const":"REDACT"}}}
+      then: {"required":["safeText"]}
+      else: {"not":{"required":["safeText"]}}
+    ChatReply:
+      type: "object"
+      additionalProperties: false
+      required: ["requestId","reply","inputAction","outputAction"]
+      properties:
+        requestId: {"type":"string","format":"uuid"}
+        reply:
+          type: "string"
+          minLength: 1
+          maxLength: 8192
+          description: "Also limited to 8 KiB after UTF-8 encoding."
+        inputAction: {"enum":["ALLOW","WARN","REDACT"]}
+        outputAction: {"enum":["ALLOW","WARN","REDACT"]}
+    Error:
+      type: "object"
+      additionalProperties: false
+      required: ["requestId","code"]
+      properties: {"requestId":{"type":"string","format":"uuid"},"code":{"type":"string","pattern":"^[A-Z_]+$"}}
+    Credentials:
+      type: "object"
+      additionalProperties: false
+      required: ["username","password"]
+      properties:
+        username: {"type":"string","minLength":1,"maxLength":64}
+        password: {"type":"string","minLength":1,"maxLength":256,"writeOnly":true}
+    Session:
+      type: "object"
+      additionalProperties: false
+      required: ["accessToken","tokenType","expiresIn","role"]
+      properties:
+        accessToken: {"type":"string","minLength":1}
+        tokenType: {"const":"Bearer"}
+        expiresIn: {"type":"integer","const":900}
+        role: {"enum":["ADMIN","ANALYST"]}
+    AuditEvent:
+      type: "object"
+      additionalProperties: false
+      required: ["id","seq","requestId","occurredAt","direction","action","policyVersion","ruleDetails"]
+      properties:
+        id: {"type":"string","format":"uuid"}
+        seq:
+          type: "string"
+          pattern: "^[1-9][0-9]{0,18}$"
+          description: "Positive PostgreSQL bigint in decimal."
+        requestId: {"type":"string","format":"uuid"}
+        occurredAt: {"type":"string","format":"date-time"}
+        direction: {"$ref":"#/components/schemas/Direction"}
+        action: {"$ref":"#/components/schemas/Action"}
+        policyVersion: {"type":"string","maxLength":32}
+        ruleDetails:
+          type: "array"
+          items:
+            type: "object"
+            additionalProperties: false
+            required: ["ruleId","severity"]
+            properties:
+              ruleId: {"type":"string","pattern":"^[a-z][a-z0-9-]{0,47}$"}
+              severity: {"enum":["LOW","MEDIUM","HIGH","CRITICAL"]}
+          maxItems: 256
+    AuditPage:
+      type: "object"
+      additionalProperties: false
+      required: ["items"]
+      properties:
+        items: {"type":"array","items":{"$ref":"#/components/schemas/AuditEvent"},"maxItems":100}
+        nextBefore:
+          type: "string"
+          pattern: "^[1-9][0-9]{0,18}$"
+          description: "Positive PostgreSQL bigint in decimal."
+    Integrity:
+      oneOf: [{"type":"object","additionalProperties":false,"required":["valid","checked"],"properties":{"valid":{"const":true},"checked":{"type":"integer","minimum":0}}},{"type":"object","additionalProperties":false,"required":["valid","checked","firstFailingSeq"],"properties":{"valid":{"const":false},"checked":{"type":"integer","minimum":0},"firstFailingSeq":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Positive PostgreSQL bigint in decimal."}}}]
+    Stats:
+      type: "object"
+      additionalProperties: false
+      required: ["ALLOW","WARN","REDACT","BLOCK"]
+      properties:
+        ALLOW: {"type":"integer","minimum":0}
+        WARN: {"type":"integer","minimum":0}
+        REDACT: {"type":"integer","minimum":0}
+        BLOCK: {"type":"integer","minimum":0}
+    ActivePolicy:
+      type: "object"
+      additionalProperties: false
+      required: ["version","ruleCount"]
+      properties: {"version":{"type":"string","maxLength":32},"ruleCount":{"type":"integer","minimum":0}}
+  responses:
+    E400:
+      description: "INVALID_REQUEST"
+      content: {"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}
+    E401:
+      description: "UNAUTHENTICATED"
+      content: {"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}
+    E403:
+      description: "FORBIDDEN"
+      content: {"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}
+    E413:
+      description: "MESSAGE_TOO_LARGE"
+      content: {"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}
+    E422:
+      description: "POLICY_BLOCKED"
+      content: {"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}
+    E429:
+      description: "RATE_LIMITED"
+      content: {"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}
+    E502:
+      description: "UPSTREAM_FAILURE"
+      content: {"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}
+    E503:
+      description: "SCREENING_UNAVAILABLE"
+      content: {"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}
