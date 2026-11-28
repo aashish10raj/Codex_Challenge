@@ -18,6 +18,8 @@ import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 
 @Configuration
 public class DemoIdentity {
+    static final String AUDIENCE = "bankguard-api";
+    private static final Duration SESSION_TTL = Duration.ofMinutes(15);
     static final String ISSUER = "example-bank-bankguard";
 
     static String required(Environment env, String name) {
@@ -31,6 +33,8 @@ public class DemoIdentity {
         PasswordEncoder encoder = Pbkdf2PasswordEncoder.defaultsForSpringSecurity_v5_8();
         UserDetails admin = user(env, encoder, "ADMIN");
         UserDetails analyst = user(env, encoder, "ANALYST");
+        if (admin.getUsername().equalsIgnoreCase(analyst.getUsername()))
+            throw new IllegalStateException("Demo accounts require distinct usernames");
         var provider = new DaoAuthenticationProvider(new InMemoryUserDetailsManager(admin, analyst));
         provider.setPasswordEncoder(encoder);
         return new ProviderManager(provider);
@@ -52,8 +56,22 @@ public class DemoIdentity {
     @Bean
     JwtDecoder decoder(SecretKey key) {
         var decoder = NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
-        decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(ISSUER));
+        decoder.setJwtValidator(new org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator<>(
+                JwtValidators.createDefaultWithIssuer(ISSUER), DemoIdentity::validateClaims));
         return decoder;
+    }
+
+    // SEC-02. Expiry, audience, subject and time bounds are required in addition to signature and issuer.
+    private static org.springframework.security.oauth2.core.OAuth2TokenValidatorResult validateClaims(Jwt jwt) {
+        Instant issued = jwt.getIssuedAt();
+        Instant expiry = jwt.getExpiresAt();
+        if (issued != null && expiry != null && expiry.isAfter(issued) && !expiry.isAfter(issued.plus(SESSION_TTL))
+                && !issued.isAfter(Instant.now().plusSeconds(30)) && expiry.isAfter(Instant.now())
+                && jwt.getSubject() != null && !jwt.getSubject().isBlank() && jwt.getAudience() != null
+                && jwt.getAudience().contains(AUDIENCE))
+            return org.springframework.security.oauth2.core.OAuth2TokenValidatorResult.success();
+        return org.springframework.security.oauth2.core.OAuth2TokenValidatorResult.failure(
+                new org.springframework.security.oauth2.core.OAuth2Error("invalid_token"));
     }
 
     @Bean
@@ -67,7 +85,7 @@ public class DemoIdentity {
         String role = auth.getAuthorities().iterator().next().getAuthority().substring("ROLE_".length());
         Instant now = Instant.now();
         var claims = JwtClaimsSet.builder().issuer(ISSUER).subject(auth.getName())
-                .issuedAt(now).expiresAt(now.plusSeconds(900)).claim("role", role).build();
+                .audience(java.util.List.of(AUDIENCE)).issuedAt(now).expiresAt(now.plus(SESSION_TTL)).claim("role", role).build();
         var header = JwsHeader.with(MacAlgorithm.HS256).build();
         String token = encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
         return new Session(token, "Bearer", 900, role);

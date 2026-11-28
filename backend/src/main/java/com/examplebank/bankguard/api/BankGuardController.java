@@ -32,22 +32,22 @@ public class BankGuardController {
         this.tokens = tokens;
     }
 
-    @PostMapping("/auth/login")
+    @PostMapping(path = "/auth/login", consumes = "application/json")
     public Session login(@Valid @RequestBody Credentials credentials) {
         return DemoIdentity.login(credentials, humans, tokens);
     }
 
-    @PostMapping("/v1/screen/input")
+    @PostMapping(path = "/v1/screen/input", consumes = "application/json")
     public Decision input(@Valid @RequestBody Message body, HttpServletRequest req) {
         return screening.screen(RequestIds.get(req), Direction.INPUT, body.text());
     }
 
-    @PostMapping("/v1/screen/output")
+    @PostMapping(path = "/v1/screen/output", consumes = "application/json")
     public Decision output(@Valid @RequestBody Message body, HttpServletRequest req) {
         return screening.screen(RequestIds.get(req), Direction.OUTPUT, body.text());
     }
 
-    @PostMapping("/v1/chat/proxy")
+    @PostMapping(path = "/v1/chat/proxy", consumes = "application/json")
     public ChatReply chat(@Valid @RequestBody ChatRequest body, HttpServletRequest req) {
         return screening.chat(RequestIds.get(req), body);
     }
@@ -68,7 +68,7 @@ public class BankGuardController {
     @GetMapping("/v1/audit/verify")
     public Integrity verify() { return audit.verify(); }
 
-    @PostMapping("/v1/audit/{eventId}/override")
+    @PostMapping(path = "/v1/audit/{eventId}/override", consumes = "application/json")
     @ResponseStatus(org.springframework.http.HttpStatus.CREATED)
     public AuditEvent override(@PathVariable java.util.UUID eventId, @Valid @RequestBody OverrideRequest body,
                                java.security.Principal principal, HttpServletRequest req) {

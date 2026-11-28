@@ -8,6 +8,10 @@ spring:
   flyway:
     user: ${POSTGRES_USER:bankguard}
     password: ${POSTGRES_PASSWORD}
+  jdbc:
+    template:
+      fetch-size: 128
+      query-timeout: 10s
   jackson:
     deserialization:
       fail-on-unknown-properties: true
@@ -18,6 +22,8 @@ management:
   endpoints.web.exposure.include: health
   endpoint.health.show-details: never
 server:
+  forward-headers-strategy: none
+  max-http-request-header-size: 8KB
   error:
     include-message: never
     include-binding-errors: never

@@ -26,6 +26,11 @@ import org.springframework.web.filter.OncePerRequestFilter;
 public class SecurityConfig {
     private void common(HttpSecurity http, ObjectMapper json) throws Exception {
         http.csrf(c -> c.disable()).requestCache(c -> c.disable())
+                .headers(headers -> headers
+                    .contentSecurityPolicy(csp -> csp.policyDirectives("default-src 'none'; frame-ancestors 'none'"))
+                    .referrerPolicy(referrer -> referrer.policy(
+                            org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER))
+                    .permissionsPolicyHeader(permissions -> permissions.policy("camera=(), microphone=(), geolocation=()")))
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(e -> e
                     .authenticationEntryPoint((q,r,x) -> Errors.write(json,q,r,401,"UNAUTHENTICATED"))

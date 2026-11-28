@@ -11,6 +11,12 @@
   <version>0.1.0-SNAPSHOT</version>
   <properties>
     <java.version>21</java.version>
+    <!-- SEC-04. Keep managed libraries on patched versions compatible with Boot 3. -->
+    <jackson-bom.version>2.21.7</jackson-bom.version>
+    <log4j2.version>2.26.1</log4j2.version>
+    <tomcat.version>10.1.59</tomcat.version>
+    <postgresql.version>42.7.12</postgresql.version>
+    <commons-lang3.version>3.18.0</commons-lang3.version>
   </properties>
   <dependencies>
     <dependency>
@@ -61,9 +67,30 @@
       <artifactId>junit-jupiter</artifactId>
       <scope>test</scope>
     </dependency>
+    <dependency>
+      <groupId>org.apache.commons</groupId>
+      <artifactId>commons-compress</artifactId>
+      <version>1.26.2</version>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
   <build>
     <plugins>
+      <plugin>
+        <groupId>org.jacoco</groupId>
+        <artifactId>jacoco-maven-plugin</artifactId>
+        <version>0.8.13</version>
+        <executions>
+          <execution>
+            <goals><goal>prepare-agent</goal></goals>
+          </execution>
+          <execution>
+            <id>coverage-report</id>
+            <phase>verify</phase>
+            <goals><goal>report</goal></goals>
+          </execution>
+        </executions>
+      </plugin>
       <plugin>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>

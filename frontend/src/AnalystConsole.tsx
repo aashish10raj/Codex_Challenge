@@ -107,16 +107,16 @@ export function AnalystConsole({ api, role }: { api: Api; role: Schema['Session'
     <p className="lede">Review protected decisions and record false positives.</p>
     <section className="card audit-card" aria-label="Audit decisions">
       <div className="filters">
-        <label>Decision<select value={filters.action ?? ''} onChange={(e) =>
+        <label><span id="filter-decision">Decision</span><select aria-labelledby="filter-decision" value={filters.action ?? ''} onChange={(e) =>
           change('action', (e.target.value || undefined) as AuditQuery['action'])}>
           <option value="">All decisions</option>{actions.map((value) => <option key={value}>{value}</option>)}
         </select></label>
-        <label>Category<select value={filters.category ?? ''} onChange={(e) =>
+        <label><span id="filter-category">Category</span><select aria-labelledby="filter-category" value={filters.category ?? ''} onChange={(e) =>
           change('category', (e.target.value || undefined) as AuditQuery['category'])}>
           <option value="">All categories</option>{Object.entries(categories).map(([value, label]) =>
             <option key={value} value={value}>{label}</option>)}
         </select></label>
-        <label>Severity<select value={filters.severity ?? ''} onChange={(e) =>
+        <label><span id="filter-severity">Severity</span><select aria-labelledby="filter-severity" value={filters.severity ?? ''} onChange={(e) =>
           change('severity', (e.target.value || undefined) as AuditQuery['severity'])}>
           <option value="">All severities</option>{severities.map((value) => <option key={value}>{value}</option>)}
         </select></label>

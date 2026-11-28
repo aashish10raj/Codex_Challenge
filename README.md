@@ -50,7 +50,7 @@ Micrometer records `bankguard.blocks` by category, the `bankguard.screening.late
 
 ### Stage 3D frontend
 
-With the backend running, use Node 22.13 or newer and run these commands from `frontend/`.
+With the backend running, use Node 22.13+ on the 22.x line, or Node 24 and run these commands from `frontend/`.
 
 ```sh
 npm ci
@@ -59,6 +59,28 @@ npm run dev
 
 Open the URL printed by Vite and sign in with an Example Bank demo account. Set `BANKGUARD_DEMO_BYPASS_ENABLED=true` on the backend to show both Playground responses. The Analyst Console accepts both demo roles for reading. Only ANALYST can record an override.
 
-The API client defaults to `/api`. Vite forwards that prefix to localhost port 8080 and strips it. Set `BANKGUARD_PROXY_TARGET` for a different development backend. Set `VITE_API_URL` before building to select another API base. For a deployed frontend, route `/api` to the backend on the same origin and strip the prefix at the proxy.
+The API client defaults to `/api`. Vite forwards that prefix to localhost port 8080 and strips it. Set `BANKGUARD_PROXY_TARGET` for a different development backend. Set `VITE_API_URL` before building to select another same-origin API base. For a deployed frontend, route `/api` to the backend on the same origin and strip the prefix at the proxy.
 
 After modifying the OpenAPI contract, run `npm run generate:api`. Use `npm run lint`, `npm test`, and `npm run build` to verify the frontend. Dashboard p95 reflects recent scans in the current backend process, including the audit commit.
+
+### Stage 4 verification
+
+For the corpus run, start the local backend and export the synthetic analyst credentials and `BANKGUARD_API_KEY`. Run `python3 redteam/run.py` from the repository root. It defaults to `http://127.0.0.1:8080` and writes both reports under `redteam/reports/`. A nonzero exit indicates a setup or execution error. Misses remain visible in the report.
+
+Run `./mvnw verify` in `backend/` for unit tests, generated-input normaliser properties, PostgreSQL integration tests, and the JaCoCo report at `backend/target/site/jacoco/index.html`.
+
+With the backend still running, export the demo analyst username and password and run these commands in `frontend/`.
+
+```sh
+npm ci
+npx playwright install chromium --only-shell
+npm run test:e2e
+```
+
+Playwright starts Vite on loopback port 14173. Set `BANKGUARD_PROXY_TARGET` if the backend uses a different address. The test adds audit events and an analyst annotation to the selected local database.
+
+### Stage 5 backend hardening
+
+The API uses process-wide limits of 30 login requests, 12 integrity checks, 60 overrides, and 1,200 other API requests per 60-second window. Health checks are exempt. A limited request receives HTTP 429 and `Retry-After`. JSON envelopes are capped at 32 KiB, and message text at 8 KiB UTF-8.
+
+Serve the production frontend and API through the same HTTPS origin. The frontend CSP permits same-origin API calls and compiled assets. See the [security review](docs/05-review/security-review.md) for the reviewed controls, residual advisories, and before/after corpus evidence.
