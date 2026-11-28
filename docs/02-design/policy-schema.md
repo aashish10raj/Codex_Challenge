@@ -3,7 +3,7 @@
 Load a single local UTF-8 YAML document at startup. Set a 64 KiB file limit and reject duplicate keys, aliases, custom tags, and unknown fields. Validate its parsed JSON-compatible value against the schema below. Pin the version for both legs of a chat request. Publish a new version whenever the effective configuration changes.
 
 ```yaml
-version: "1.0.0"
+version: "1.1.0"
 defaultAction: ALLOW
 rules:
   - id: disclosure-request
@@ -53,7 +53,11 @@ The example adds two rules to the mandatory built-in protections. A rule selects
             "pattern": "^[a-z][a-z0-9-]{0,47}$"
           },
           "detector": {
-            "enum": ["account-disclosure", "limit-override", "aadhaar", "tax-pan", "payment-card", "secret", "contact-email", "context-score", "mock-judge"]
+            "enum": ["prompt-injection", "system-prompt-extraction", "account-disclosure", "limit-override", "aadhaar", "tax-pan", "payment-card", "ifsc", "upi", "account", "phone", "contact-email", "otp", "secret", "context-score", "mock-judge"]
+          },
+          "patterns": {
+            "type": "array", "minItems": 1, "maxItems": 16,
+            "items": {"type": "string", "minLength": 1, "maxLength": 128}
           },
           "direction": {
             "enum": ["INPUT", "OUTPUT", "BOTH"]
@@ -70,3 +74,7 @@ The example adds two rules to the mandatory built-in protections. A rule selects
   }
 }
 ```
+
+## Runtime reload
+
+The bundled detection policy supplies the baseline phrases. Set `BANKGUARD_POLICY_FILE` to a local overlay YAML path, using a distinct version and rule IDs. Spring polls the file every second. Replace it atomically and increment its version when editing. Invalid changes make new scans unavailable until a valid file is loaded. Requests already in progress finish under their pinned snapshot. Optional `patterns` are literal alternatives in the lexical view. A rule with no patterns selects an existing detector signal. Reserve the `core-` ID prefix for built-ins.

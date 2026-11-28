@@ -19,7 +19,7 @@ The repository scaffold, contributor guidelines, and evidence log are in place. 
 
 ### Stage 3A backend foundation
 
-The Java 21 backend now has eight API routes, JWT login, service-key authentication, and a Flyway-managed PostgreSQL audit schema. Screening currently returns **ALLOW for every validated message**. Chat returns a fixed Example Bank reply. Audit reads support the empty genesis chain only. Detection, audit appends, and full chain verification are pending.
+The Java 21 backend now has eight API routes, JWT login, service-key authentication, and a Flyway-managed PostgreSQL audit schema. The initial screening stub was replaced in Stage 3B. Chat returns a fixed Example Bank reply. Audit reads support the empty genesis chain only. Audit appends and full chain verification are pending.
 
 For local development, copy `.env.example` to `.env` if you have no local copy yet. Fill every empty variable with an independent local value. Use shell-compatible quoting when the file will be sourced. Set `JAVA_HOME` to a JDK 21 installation and start Docker. From the repository root run:
 
@@ -35,3 +35,7 @@ cd backend
 Check `GET /actuator/health` on localhost port 8080. The owner credentials run Flyway. The application uses the separate `bankguard_runtime` database role. The development container provisions its password on first volume initialisation. ADMIN and ANALYST obtain a 15-minute JWT through `POST /auth/login`. Both can use chat and read audit, integrity, stats, and policy endpoints. Only SERVICE can call the two direct screening endpoints, using `X-API-Key`.
 
 Run `./mvnw verify` from `backend/` with Docker available. Tests start their own PostgreSQL 16 container and generate ephemeral credentials.
+
+### Stage 3B detection core
+
+Both screening routes now apply the bundled multilingual policy, banking PII and credential checks, and contextual scoring. A REDACT response includes verified replacement text. BLOCK returns decision metadata only. See the [detection design](docs/02-design/detection-design.md) for limits and the [policy schema](docs/02-design/policy-schema.md) for local hot reload.

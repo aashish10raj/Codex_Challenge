@@ -10,7 +10,7 @@ paths:
       operationId: "screenInput"
       security: [{"serviceKey":[]}]
       summary: "Screen one input message without an upstream call"
-      description: "SERVICE API key required. Foundation screening returns an ALLOW stub. A policy block returns decision metadata only. On REDACT the client may use only safeText."
+      description: "SERVICE API key required. Runs the active detection policy. A policy block returns decision metadata only. On REDACT the client may use only safeText."
       requestBody:
         required: true
         content: {"application/json":{"schema":{"$ref":"#/components/schemas/Message"}}}
@@ -29,7 +29,7 @@ paths:
       operationId: "screenOutput"
       security: [{"serviceKey":[]}]
       summary: "Screen one output message without an upstream call"
-      description: "SERVICE API key required. Foundation screening returns an ALLOW stub. A policy block returns decision metadata only. On REDACT the client may use only safeText."
+      description: "SERVICE API key required. Runs the active detection policy. A policy block returns decision metadata only. On REDACT the client may use only safeText."
       requestBody:
         required: true
         content: {"application/json":{"schema":{"$ref":"#/components/schemas/Message"}}}
@@ -154,13 +154,23 @@ components:
     Decision:
       type: "object"
       additionalProperties: false
-      required: ["requestId","direction","action","ruleIds","policyVersion"]
+      required: ["requestId","direction","action","ruleIds","policyVersion","explanations"]
       properties:
         requestId: {"type":"string","format":"uuid"}
         direction: {"$ref":"#/components/schemas/Direction"}
         action: {"$ref":"#/components/schemas/Action"}
         ruleIds: {"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9-]{0,47}$"},"maxItems":256}
         policyVersion: {"type":"string","maxLength":32}
+        explanations:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [ruleId, why, severity]
+            properties:
+              ruleId: {type: string}
+              why: {type: string}
+              severity: {enum: [LOW, MEDIUM, HIGH, CRITICAL]}
         safeText:
           type: "string"
           minLength: 1

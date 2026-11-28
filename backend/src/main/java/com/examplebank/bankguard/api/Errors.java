@@ -30,6 +30,7 @@ public class Errors {
         String code = switch (status) {
             case 400, 404, 405, 415 -> "INVALID_REQUEST";
             case 401 -> "UNAUTHENTICATED";
+            case 422 -> "POLICY_BLOCKED";
             case 413 -> "MESSAGE_TOO_LARGE";
             default -> "SCREENING_UNAVAILABLE";
         };
