@@ -39,7 +39,7 @@ public class ScreeningService {
         return screen(id, direction, text, policy.snapshot());
     }
 
-    private Decision screen(UUID id, Direction direction, String text, RuleScanner.Snapshot snapshot) {
+    Decision screen(UUID id, Direction direction, String text, RuleScanner.Snapshot snapshot) {
         if (Normalizer.bytes(text) > 8192) throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE);
         Future<DetectionPipeline.Result> task = workers.submit(() -> pipeline.scan(text, direction, snapshot));
         try {
@@ -62,22 +62,4 @@ public class ScreeningService {
         return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
     }
 
-    public ChatReply chat(UUID id, String text) {
-        var snapshot = policy.snapshot();
-        Decision input = screen(id, Direction.INPUT, text, snapshot);
-        String permittedInput = permitted(input, text);
-        String reply = mockReply(permittedInput);
-        Decision output = screen(id, Direction.OUTPUT, reply, snapshot);
-        return new ChatReply(id, permitted(output, reply), input.action(), output.action());
-    }
-
-    private static String permitted(Decision decision, String original) {
-        return switch (decision.action()) {
-            case BLOCK -> throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY);
-            case REDACT -> decision.safeText();
-            default -> original;
-        };
-    }
-
-    private static String mockReply(String permittedInput) { return "Welcome to the Example Bank demo."; }
 }

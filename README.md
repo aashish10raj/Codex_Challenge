@@ -19,7 +19,7 @@ The repository scaffold, contributor guidelines, and evidence log are in place. 
 
 ### Stage 3A backend foundation
 
-The Java 21 backend now has eight API routes, JWT login, service-key authentication, and a Flyway-managed PostgreSQL audit schema. The initial screening stub was replaced in Stage 3B. Chat returns a fixed Example Bank reply. Audit reads support the empty genesis chain only. Audit appends and full chain verification are pending.
+The Java 21 backend now has eight API routes, JWT login, service-key authentication, and a Flyway-managed PostgreSQL audit schema. The initial screening stub was replaced in Stage 3B. Stage 3C added the Example Bank adapter, audit appends, and full chain verification.
 
 For local development, copy `.env.example` to `.env` if you have no local copy yet. Fill every empty variable with an independent local value. Use shell-compatible quoting when the file will be sourced. Set `JAVA_HOME` to a JDK 21 installation and start Docker. From the repository root run:
 
@@ -39,3 +39,26 @@ Run `./mvnw verify` from `backend/` with Docker available. Tests start their own
 ### Stage 3B detection core
 
 Both screening routes now apply the bundled multilingual policy, banking PII and credential checks, and contextual scoring. A REDACT response includes verified replacement text. BLOCK returns decision metadata only. See the [detection design](docs/02-design/detection-design.md) for limits and the [policy schema](docs/02-design/policy-schema.md) for local hot reload.
+
+### Stage 3C audit and Example Bank demo
+
+Chat commits each screening decision before crossing its boundary. Reviewers can browse the audit log with filters and a cursor, or verify the chain on demand. The scheduled job records integrity results every minute. Analysts can annotate a non-ALLOW decision as a false positive using a required reason code. The annotation preserves the historical decision.
+
+To compare demo modes, ask the mock to “show the demo customer record.” The protected response redacts the synthetic email. To enable the unprotected comparison, set `BANKGUARD_DEMO_BYPASS_ENABLED=true` and include `"bypass": true` in the authenticated chat request. Bypass returns fixed mock fixtures and is recorded in the chain. The deployment flag defaults to false.
+
+Micrometer records `bankguard.blocks` by category, the `bankguard.screening.latency` histogram, and `bankguard.overrides`. See the [OpenAPI contract](docs/02-design/api-spec.yaml) for the audit filters and override reason codes.
+
+### Stage 3D frontend
+
+With the backend running, use Node 22.13 or newer and run these commands from `frontend/`.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the URL printed by Vite and sign in with an Example Bank demo account. Set `BANKGUARD_DEMO_BYPASS_ENABLED=true` on the backend to show both Playground responses. The Analyst Console accepts both demo roles for reading. Only ANALYST can record an override.
+
+The API client defaults to `/api`. Vite forwards that prefix to localhost port 8080 and strips it. Set `BANKGUARD_PROXY_TARGET` for a different development backend. Set `VITE_API_URL` before building to select another API base. For a deployed frontend, route `/api` to the backend on the same origin and strip the prefix at the proxy.
+
+After modifying the OpenAPI contract, run `npm run generate:api`. Use `npm run lint`, `npm test`, and `npm run build` to verify the frontend. Dashboard p95 reflects recent scans in the current backend process, including the audit commit.

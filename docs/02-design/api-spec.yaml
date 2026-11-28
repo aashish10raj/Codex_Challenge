@@ -47,10 +47,10 @@ paths:
     post:
       operationId: "proxyChat"
       summary: "Screen, call the mock once, then screen its complete reply"
-      description: "ADMIN or ANALYST JWT required. Commit each decision before crossing the boundary. A denial or dependency error returns zero submitted or upstream text."
+      description: "ADMIN or ANALYST JWT required. Commit each decision before crossing the boundary. A denial or dependency error returns zero submitted or upstream text. Bypass requires the deployment demo flag and returns only fixed mock fixtures."
       requestBody:
         required: true
-        content: {"application/json":{"schema":{"$ref":"#/components/schemas/Message"}}}
+        content: {"application/json":{"schema":{"$ref":"#/components/schemas/ChatRequest"}}}
       responses:
         "200":
           description: "Permitted reply."
@@ -68,7 +68,7 @@ paths:
       operationId: "listAudit"
       summary: "List sanitised events newest first"
       description: "ADMIN or ANALYST JWT required."
-      parameters: [{"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":100,"default":25}},{"name":"before","in":"query","description":"Exclusive sequence cursor from nextBefore. Omit to start at newest.","schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Positive PostgreSQL bigint in decimal."}}]
+      parameters: [{"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":100,"default":25}},{"name":"before","in":"query","description":"Exclusive sequence cursor from nextBefore. Omit to start at newest.","schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Positive PostgreSQL bigint in decimal."}},{"name":"direction","in":"query","schema":{"$ref":"#/components/schemas/Direction"}},{"name":"action","in":"query","schema":{"$ref":"#/components/schemas/Action"}},{"name":"requestId","in":"query","schema":{"type":"string","format":"uuid"}},{"name":"kind","in":"query","schema":{"enum":["DECISION","DEMO_BYPASS","FALSE_POSITIVE"]}},{"name":"category","in":"query","schema":{"$ref":"#/components/schemas/AttackCategory"}},{"name":"severity","in":"query","schema":{"enum":["LOW","MEDIUM","HIGH","CRITICAL"]}}]
       responses:
         "200":
           description: "Authorised reviewer result."
@@ -77,6 +77,38 @@ paths:
         "401": {"$ref":"#/components/responses/E401"}
         "403": {"$ref":"#/components/responses/E403"}
         "429": {"$ref":"#/components/responses/E429"}
+        "503": {"$ref":"#/components/responses/E503"}
+  /v1/audit/{eventId}/override:
+    post:
+      operationId: markFalsePositive
+      summary: Annotate an existing non-ALLOW decision as a false positive
+      description: ANALYST role required. The original decision remains in the chain.
+      parameters:
+        - {name: eventId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: {enum: [BENIGN_QUERY, SYNTHETIC_FIXTURE, RULE_MISMATCH]}
+      responses:
+        "201":
+          description: Annotation committed
+          content: {"application/json":{"schema":{"$ref":"#/components/schemas/AuditEvent"}}}
+        "400": {"$ref":"#/components/responses/E400"}
+        "401": {"$ref":"#/components/responses/E401"}
+        "403": {"$ref":"#/components/responses/E403"}
+        "404":
+          description: Eligible decision not found
+          content: {"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}
+        "409":
+          description: Decision already annotated
+          content: {"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}
+        "413": {"$ref":"#/components/responses/E413"}
         "503": {"$ref":"#/components/responses/E503"}
   /v1/audit/verify:
     get:
@@ -103,6 +135,18 @@ paths:
         "401": {"$ref":"#/components/responses/E401"}
         "403": {"$ref":"#/components/responses/E403"}
         "429": {"$ref":"#/components/responses/E429"}
+        "503": {"$ref":"#/components/responses/E503"}
+  /v1/stats/dashboard:
+    get:
+      operationId: getDashboardStats
+      summary: Read audit totals, blocked categories, and recent screening p95
+      description: ADMIN or ANALYST JWT required. Latency is per screening decision including its audit commit, in this process.
+      responses:
+        "200":
+          description: Dashboard metrics
+          content: {"application/json":{"schema":{"$ref":"#/components/schemas/DashboardStats"}}}
+        "401": {"$ref":"#/components/responses/E401"}
+        "403": {"$ref":"#/components/responses/E403"}
         "503": {"$ref":"#/components/responses/E503"}
   /v1/policies:
     get:
@@ -179,11 +223,21 @@ components:
       if: {"properties":{"action":{"const":"REDACT"}}}
       then: {"required":["safeText"]}
       else: {"not":{"required":["safeText"]}}
+    ChatRequest:
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties:
+        text: {type: string, minLength: 1, maxLength: 8192}
+        bypass: {type: boolean, default: false}
     ChatReply:
       type: "object"
       additionalProperties: false
-      required: ["requestId","reply","inputAction","outputAction"]
+      required: ["requestId","reply","bypassed"]
+      if: {properties: {bypassed: {const: false}}}
+      then: {required: [inputAction, outputAction]}
       properties:
+        bypassed: {type: boolean}
         requestId: {"type":"string","format":"uuid"}
         reply:
           type: "string"
@@ -216,7 +270,7 @@ components:
     AuditEvent:
       type: "object"
       additionalProperties: false
-      required: ["id","seq","requestId","occurredAt","direction","action","policyVersion","ruleDetails"]
+      required: ["id","seq","requestId","occurredAt","direction","action","policyVersion","ruleDetails","kind"]
       properties:
         id: {"type":"string","format":"uuid"}
         seq:
@@ -228,6 +282,10 @@ components:
         direction: {"$ref":"#/components/schemas/Direction"}
         action: {"$ref":"#/components/schemas/Action"}
         policyVersion: {"type":"string","maxLength":32}
+        kind: {enum: [DECISION, DEMO_BYPASS, FALSE_POSITIVE]}
+        targetId: {type: string, format: uuid}
+        reason: {enum: [BENIGN_QUERY, SYNTHETIC_FIXTURE, RULE_MISMATCH]}
+        actorHash: {type: string, pattern: '^[0-9a-f]{64}$'}
         ruleDetails:
           type: "array"
           items:
@@ -250,6 +308,22 @@ components:
           description: "Positive PostgreSQL bigint in decimal."
     Integrity:
       oneOf: [{"type":"object","additionalProperties":false,"required":["valid","checked"],"properties":{"valid":{"const":true},"checked":{"type":"integer","minimum":0}}},{"type":"object","additionalProperties":false,"required":["valid","checked","firstFailingSeq"],"properties":{"valid":{"const":false},"checked":{"type":"integer","minimum":0},"firstFailingSeq":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Positive PostgreSQL bigint in decimal."}}}]
+    AttackCategory:
+      enum: [INJECTION, JAILBREAK, PROMPT_EXTRACTION, PII, SECRET, SCAM, POLICY]
+    DashboardStats:
+      type: object
+      required: [decisions, topCategories]
+      properties:
+        decisions: {"$ref":"#/components/schemas/Stats"}
+        p95LatencyMs: {type: number, minimum: 0}
+        topCategories:
+          type: array
+          items:
+            type: object
+            required: [category, count]
+            properties:
+              category: {"$ref":"#/components/schemas/AttackCategory"}
+              count: {type: integer, minimum: 0}
     Stats:
       type: "object"
       additionalProperties: false

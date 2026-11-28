@@ -19,8 +19,6 @@ public final class PiiScanner {
     private static final List<Detector> DETECTORS = List.of(
         new Detector(Type.AADHAAR, Pattern.compile("(?<!\\d)[2-9]\\d{3}[ -]?\\d{4}[ -]?\\d{4}(?!\\d)"),
                 0, .99, PiiScanner::aadhaar),
-        new Detector(Type.CARD, Pattern.compile("(?<!\\d)\\d(?:[ -]?\\d){12,18}(?!\\d)"),
-                0, .99, PiiScanner::luhn),
         fixed(Type.PAN, "\\b[A-Z]{5}[0-9]{4}[A-Z]\\b", .95),
         fixed(Type.IFSC, "\\b[A-Z]{4}0[A-Z0-9]{6}\\b", .9),
         fixed(Type.EMAIL, "(?<![\\w.+%-])[\\w.+%-]{1,64}@[A-Z0-9.-]{1,189}\\.[A-Z]{2,24}\\b", .95),
@@ -30,8 +28,21 @@ public final class PiiScanner {
         labelled(Type.OTP, "\\b(?:otp|one[ -]time password|verification code)(?:\\s{1,4}is)?[\\s:#=-]{1,8}(\\d{4,8})(?!\\d)")
     );
 
+    // Zero-width matches leave adjacent field starts available. Each pass tries one
+    // complete card length and stops at a digit boundary before applying Luhn.
+    private static final List<Pattern> CARD_PATTERNS = java.util.stream.IntStream.rangeClosed(13, 19)
+            .mapToObj(length -> Pattern.compile("(?<!\\d)(?=(\\d(?:[ -]?\\d){" + (length - 1) + "})(?!\\d))"))
+            .toList();
+
     public Result scan(String text) {
         List<Span> spans = new ArrayList<>();
+        for (Pattern pattern : CARD_PATTERNS) {
+            Matcher candidate = pattern.matcher(text);
+            while (candidate.find()) {
+                if (luhn(candidate.group(1)))
+                    spans.add(new Span(candidate.start(1), candidate.end(1), Type.CARD, .99));
+            }
+        }
         for (Detector detector : DETECTORS) {
             Matcher m = detector.pattern.matcher(text);
             while (m.find()) {
