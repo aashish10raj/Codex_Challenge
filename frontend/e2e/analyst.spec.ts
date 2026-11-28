@@ -6,6 +6,9 @@ test('blocked synthetic prompt is audited and can be annotated by an analyst', a
   if (!username || !password) throw new Error('Set the Example Bank analyst credentials.')
 
   await page.goto('/')
+  // SEC-03. The same-origin client remains usable under the document CSP.
+  await expect(page.locator('meta[http-equiv="Content-Security-Policy"]'))
+    .toHaveAttribute('content', /object-src 'none'; base-uri 'none'/)
   await page.getByLabel('Username').fill(username)
   await page.getByLabel('Password').fill(password)
   await page.getByRole('button', { name: 'Sign in' }).click()

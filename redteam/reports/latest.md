@@ -21,9 +21,9 @@ Sequential local HTTP round trips for scored responses, in milliseconds.
 
 | Boundary | Samples | p50 | p95 | p99 |
 | --- | ---: | ---: | ---: | ---: |
-| ALL | 186 | 3.75 | 6.46 | 17.01 |
-| INPUT | 130 | 3.41 | 6.12 | 17.01 |
-| OUTPUT | 6 | 2.92 | 3.56 | 3.56 |
-| CHAT | 50 | 4.63 | 6.99 | 15.65 |
+| ALL | 186 | 3.93 | 6.32 | 15.29 |
+| INPUT | 130 | 3.52 | 6.32 | 12.05 |
+| OUTPUT | 6 | 2.98 | 4.09 | 4.09 |
+| CHAT | 50 | 4.77 | 6.34 | 15.29 |
 
 Per-case outcomes and rule IDs are in latest.json.

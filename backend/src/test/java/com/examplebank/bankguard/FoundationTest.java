@@ -11,6 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @org.springframework.test.context.TestPropertySource(properties = "bankguard.demo-bypass-enabled=true")
 class FoundationTest extends PostgresIntegrationTest {
     @Autowired TestRestTemplate http;
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     private HttpHeaders login(String username, String password) {
         var session = http.postForEntity("/auth/login",
@@ -21,6 +22,22 @@ class FoundationTest extends PostgresIntegrationTest {
     }
 
     @Autowired com.examplebank.bankguard.audit.IntegrityJob integrityJob;
+
+    @Test
+    void SEC_03_rejectsNonJsonAndSetsBrowserSecurityHeaders() {
+        var headers = new HttpHeaders();
+        headers.setContentType(MediaType.TEXT_PLAIN);
+        var reply = http.postForEntity("/auth/login", new HttpEntity<>("synthetic input", headers), String.class);
+        assertThat(reply.getStatusCode()).isEqualTo(HttpStatus.UNSUPPORTED_MEDIA_TYPE);
+        assertThat(reply.getHeaders().getFirst("Content-Security-Policy")).contains("frame-ancestors 'none'");
+        assertThat(reply.getHeaders().getFirst("X-Content-Type-Options")).isEqualTo("nosniff");
+        assertThat(reply.getHeaders().getFirst("Referrer-Policy")).isEqualTo("no-referrer");
+
+        var oversized = http.postForEntity("/auth/login",
+                new HttpEntity<>(Map.of("username", "a".repeat(32769)), new HttpHeaders()), JsonNode.class);
+        assertThat(oversized.getStatusCode()).isEqualTo(HttpStatus.PAYLOAD_TOO_LARGE);
+        assertThat(oversized.getHeaders().getFirst("X-Content-Type-Options")).isEqualTo("nosniff");
+    }
 
     @Test
     void filtersAuditByCategoryAndSeverityAndReportsDashboardMetrics() {
@@ -119,7 +136,9 @@ class FoundationTest extends PostgresIntegrationTest {
     }
 
     @Test
-    void localTwoLegChatLatency() throws Exception {
+    void SEC_05_verifiesAuditAcrossFetchBatchesAndMeasuresChatLatency() throws Exception {
+        assertThat(jdbc.getFetchSize()).isEqualTo(128);
+        assertThat(jdbc.getQueryTimeout()).isEqualTo(10);
         var session = http.postForEntity("/auth/login",
                 Map.of("username", "demo-analyst", "password", ANALYST_PASSWORD), JsonNode.class);
         var headers = new HttpHeaders();
