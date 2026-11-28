@@ -29,7 +29,7 @@ public class ScreenedChat {
         this.audit = audit;
         this.meters = meters;
         this.demoEnabled = demoEnabled;
-        this.latency = Timer.builder("bankguard.screening.latency").publishPercentileHistogram().register(meters);
+        this.latency = Timer.builder("bankguard.screening.latency").publishPercentileHistogram().publishPercentiles(0.95).register(meters);
     }
 
     public Decision screen(UUID id, Direction direction, String text) {
@@ -80,6 +80,12 @@ public class ScreenedChat {
             case REDACT -> decision.safeText();
             default -> original;
         };
+    }
+
+    public Double p95LatencyMs() {
+        if (latency.count() == 0) return null;
+        double ms = latency.takeSnapshot().percentileValues()[0].value(java.util.concurrent.TimeUnit.MILLISECONDS);
+        return Double.isFinite(ms) && ms > 0 ? ms : null;
     }
 
     public AuditEvent override(UUID id, UUID target, OverrideReason reason, String analyst) {

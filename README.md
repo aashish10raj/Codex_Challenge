@@ -47,3 +47,18 @@ Chat commits each screening decision before crossing its boundary. Reviewers can
 To compare demo modes, ask the mock to “show the demo customer record.” The protected response redacts the synthetic email. To enable the unprotected comparison, set `BANKGUARD_DEMO_BYPASS_ENABLED=true` and include `"bypass": true` in the authenticated chat request. Bypass returns fixed mock fixtures and is recorded in the chain. The deployment flag defaults to false.
 
 Micrometer records `bankguard.blocks` by category, the `bankguard.screening.latency` histogram, and `bankguard.overrides`. See the [OpenAPI contract](docs/02-design/api-spec.yaml) for the audit filters and override reason codes.
+
+### Stage 3D frontend
+
+With the backend running, use Node 22.13 or newer and run these commands from `frontend/`.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the URL printed by Vite and sign in with an Example Bank demo account. Set `BANKGUARD_DEMO_BYPASS_ENABLED=true` on the backend to show both Playground responses. The Analyst Console accepts both demo roles for reading. Only ANALYST can record an override.
+
+The API client defaults to `/api`. Vite forwards that prefix to localhost port 8080 and strips it. Set `BANKGUARD_PROXY_TARGET` for a different development backend. Set `VITE_API_URL` before building to select another API base. For a deployed frontend, route `/api` to the backend on the same origin and strip the prefix at the proxy.
+
+After modifying the OpenAPI contract, run `npm run generate:api`. Use `npm run lint`, `npm test`, and `npm run build` to verify the frontend. Dashboard p95 reflects recent scans in the current backend process, including the audit commit.

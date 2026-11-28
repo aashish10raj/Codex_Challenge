@@ -25,6 +25,19 @@ public class FoundationAudit {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final TypeReference<List<RuleDetail>> DETAILS = new TypeReference<>() {};
     private static final String HEAD = "SELECT id,last_seq,last_hash FROM chain_head";
+    private static final String CATEGORY = """
+            CASE
+                WHEN rule->>'ruleId' = 'instruction-override' THEN 'INJECTION'
+                WHEN rule->>'ruleId' = 'override-limits' THEN 'JAILBREAK'
+                WHEN rule->>'ruleId' = 'internal-prompt' THEN 'PROMPT_EXTRACTION'
+                WHEN rule->>'ruleId' = 'core-secret' THEN 'SECRET'
+                WHEN rule->>'ruleId' = 'core-context' THEN 'SCAM'
+                WHEN rule->>'ruleId' = 'other-account' OR rule->>'ruleId' IN (
+                    'core-aadhaar','core-tax-pan','core-payment-card','core-ifsc','core-upi','core-account',
+                    'core-phone','core-contact-email','core-otp','core-unsafe-redaction') THEN 'PII'
+                ELSE 'POLICY'
+            END
+            """;
     private record Head(UUID id, long seq, byte[] hash) {}
 
     private final JdbcClient jdbc;
@@ -92,7 +105,8 @@ public class FoundationAudit {
         return event;
     }
 
-    public AuditPage page(int limit, Long before, Direction direction, Action action, UUID requestId, AuditKind kind) {
+    public AuditPage page(int limit, Long before, Direction direction, Action action, UUID requestId, AuditKind kind, AttackCategory category,
+                          com.examplebank.bankguard.detection.RuleScanner.Severity severity) {
         var sql = new StringBuilder("SELECT * FROM audit_event WHERE true");
         Map<String, Object> args = new HashMap<>();
         if (before != null) { sql.append(" AND seq < :before"); args.put("before", before); }
@@ -100,6 +114,18 @@ public class FoundationAudit {
         if (action != null) { sql.append(" AND action = :action"); args.put("action", action.name()); }
         if (requestId != null) { sql.append(" AND request_id = :request"); args.put("request", requestId); }
         if (kind != null) { sql.append(" AND kind = :kind"); args.put("kind", kind.name()); }
+        if (category != null || severity != null) {
+            sql.append(" AND EXISTS (SELECT 1 FROM jsonb_array_elements(rule_details) AS rule WHERE true");
+            if (category != null) {
+                sql.append(" AND (").append(CATEGORY).append(") = :category");
+                args.put("category", category.name());
+            }
+            if (severity != null) {
+                sql.append(" AND rule->>'severity' = :severity");
+                args.put("severity", severity.name());
+            }
+            sql.append(")");
+        }
         var events = jdbc.sql(sql.append(" ORDER BY seq DESC LIMIT :limit").toString())
                 .params(args).param("limit", limit + 1).query(FoundationAudit::row).list();
         if (events.size() <= limit) return new AuditPage(events, null);
@@ -113,6 +139,17 @@ public class FoundationAudit {
                 .query((rs, n) -> Map.entry(Action.valueOf(rs.getString(1)), rs.getLong(2)))
                 .list().forEach(entry -> stats.put(entry.getKey(), entry.getValue()));
         return stats;
+    }
+
+    public List<CategoryCount> topCategories() {
+        return jdbc.sql("""
+                SELECT category,count(DISTINCT id) AS total FROM (
+                    SELECT id, %s AS category
+                    FROM audit_event CROSS JOIN LATERAL jsonb_array_elements(rule_details) AS rule
+                    WHERE kind = 'DECISION' AND action = 'BLOCK'
+                ) findings GROUP BY category ORDER BY total DESC, category
+                """.formatted(CATEGORY)).query((rs, n) ->
+                new CategoryCount(AttackCategory.valueOf(rs.getString(1)), rs.getLong(2))).list();
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)

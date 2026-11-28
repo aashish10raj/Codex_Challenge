@@ -59,8 +59,10 @@ public class BankGuardController {
                            @RequestParam(required = false) Direction direction,
                            @RequestParam(required = false) Action action,
                            @RequestParam(required = false) java.util.UUID requestId,
-                           @RequestParam(required = false) AuditKind kind) {
-        return audit.page(limit, before == null ? null : Long.valueOf(before), direction, action, requestId, kind);
+                           @RequestParam(required = false) AuditKind kind,
+                           @RequestParam(required = false) AttackCategory category,
+                           @RequestParam(required = false) com.examplebank.bankguard.detection.RuleScanner.Severity severity) {
+        return audit.page(limit, before == null ? null : Long.valueOf(before), direction, action, requestId, kind, category, severity);
     }
 
     @GetMapping("/v1/audit/verify")
@@ -75,6 +77,11 @@ public class BankGuardController {
 
     @GetMapping("/v1/stats")
     public Map<Action, Long> stats() { return audit.stats(); }
+
+    @GetMapping("/v1/stats/dashboard")
+    public DashboardStats dashboard() {
+        return new DashboardStats(audit.stats(), audit.topCategories(), screening.p95LatencyMs());
+    }
 
     @GetMapping("/v1/policies")
     public Policy policies() { return policy.active(); }
