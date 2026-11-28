@@ -1,0 +1,30 @@
+# Java and Maven
+target/
+*.class
+*.log
+
+# Node and Vite
+node_modules/
+dist/
+coverage/
+.vite/
+*.tsbuildinfo
+
+# IDE and local OS files
+.idea/
+.vscode/
+*.iml
+.classpath
+.project
+.settings/
+.DS_Store
+
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+
+# Local Docker bind-mount data
+docker-volumes/
+postgres-data/
+pgdata/
