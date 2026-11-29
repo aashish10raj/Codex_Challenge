@@ -3,19 +3,78 @@ GFG OpenAI challenge Project
 
 ## BankGuard
 
-BankGuard is an LLM firewall for banking chatbots. It screens customer prompts before they reach an upstream model and screens model responses before they reach the customer. The MVP targets prompt injection, jailbreaks, sensitive financial data, and bank policy violations. Its playground will use synthetic conversations and a mock chatbot for the fictional Example Bank.
+BankGuard helps banking teams see what a chatbot would disclose, stop unsafe exchanges, and review why each decision was made. It screens both the customer prompt and the model reply, then records separate, tamper-evident decisions for the analyst.
 
-| Layer | Planned stack |
+A convincing support chat can disclose another customer's data, repeat a scammer's instructions, or promise a transaction override. The Example Bank playground shows how a weak chatbot and a screened chatbot respond to the same request. **All project data is synthetic.** Example Bank is fictional, and the mock has no access to a bank or an external model.
+
+**Public demo URL:** Pending deployment. See the [Render and Neon guide](docs/06-ship/deployment.md).  
+**Runnable release:** Use Docker Compose below. Follow the [three-minute demo](docs/DEMO.md) after startup.
+
+### Architecture
+
+```mermaid
+flowchart LR
+    Browser["React playground and Analyst Console"] --> Nginx["nginx same-origin proxy"]
+    Nginx --> API["Spring Boot API"]
+    API --> Input["Input screening"]
+    Input -->|Permitted input| Mock["Example Bank mock"]
+    Mock --> Output["Buffered output screening"]
+    Output -->|Approved or redacted reply| API
+    Policy["YAML policy and detectors"] --> Input
+    Policy --> Output
+    Input -->|Decision metadata| Audit[("PostgreSQL hash chain")]
+    Output -->|Decision metadata| Audit
+    API -->|Read, verify, annotate| Audit
+```
+
+The proxy commits the input decision before calling the mock, then commits the output decision before returning its buffered reply. A failed scan or audit write stops that path. The audit retains decision metadata only. [Architecture and request flow](docs/02-design/architecture.md)
+
+### Quick start
+
+From the repository root, copy `.env.example` to an ignored `.env` if you do not have one. Fill the blank fields with independent local secrets. To compare both Playground panels, set `BANKGUARD_DEMO_BYPASS_ENABLED=true` for this synthetic demo.
+
+```sh
+docker compose up -d --build --wait
+```
+
+Open `http://127.0.0.1:8080` and sign in with your local analyst account. The same-origin proxy serves the UI and API. The [deployment guide](docs/06-ship/deployment.md) lists the environment variables and seed and smoke commands.
+
+### Red-team results
+
+The current intent rules pass the unchanged corpus quality gate with **136/136** exact attack decisions, **0/50** benign false positives, and zero API errors. This is a regression measurement on the corpus that informed the rule changes. [Current report](redteam/reports/latest.md)
+
+These are the saved Stage 5 after-hardening results on the synthetic corpus. HTTP latency measures sequential loopback requests across the measured endpoints. It is separate from the dashboard's server-side screening metric. [Full report](redteam/reports/stage-5/after.md) · [Before and after](redteam/reports/stage-5/comparison.md)
+
+| Measure | Observed |
+| --- | ---: |
+| Scored requests | 186 |
+| Exact expected attack decisions | 71/136 |
+| Input attack recall, in each of the five input categories | 50.0% |
+| Exact synthetic output PII decisions | 6/6 |
+| Benign false positives | 0/50 (0.0%) |
+| API or transport errors | 0 |
+| Local HTTP latency, p50 / p95 / p99 | 3.93 / 6.32 / 15.29 ms |
+
+### Stack
+
+| Layer | Technology |
 | --- | --- |
 | Firewall API | Spring Boot 3, Java 21, Maven |
 | Audit storage | PostgreSQL 16, Flyway |
 | Playground and audit UI | React, TypeScript, Vite |
-| Deployment | Docker and Docker Compose |
-| CI | GitHub Actions |
+| Deployment | Docker, Docker Compose, nginx |
+| Verification | JUnit, PostgreSQL Testcontainers, Vitest, Playwright |
+| CI | GitHub Actions and Dependabot |
+
+### Limitations and roadmap
+
+- The input results miss many paraphrases. The multilingual corpus uses related synthetic variants, and the output slice covers contacts rather than span-level financial identifier recall. [Known limitations](docs/04-test/known-limitations.md)
+- A database owner who rewrites both the audit rows and the chain head can defeat local verification. Independent checkpoints would cover that threat. [Security review](docs/05-review/security-review.md)
+- Next, deploy the verified release, activate the GitHub workflows, and broaden evaluation with independently written cases. Real bank integrations and external audit anchoring remain future work.
 
 ## Status
 
-The repository scaffold, contributor guidelines, and evidence log are in place. Implementation, CI, and the runnable release are pending. See the [seven-day plan](docs/00-timeline.md) and [Codex evidence log](evidence/codex-log.md).
+The local Compose release and synthetic smoke checks are verified. Public deployment and hosted workflow runs remain pending. [Automation pipeline](docs/08-automate/pipeline.md) See the [seven-day plan](docs/00-timeline.md), [evidence pack](evidence/EVIDENCE_PACK.md), and [Codex log](evidence/codex-log.md).
 
 ### Stage 3A backend foundation
 
@@ -84,3 +143,7 @@ Playwright starts Vite on loopback port 14173. Set `BANKGUARD_PROXY_TARGET` if t
 The API uses process-wide limits of 30 login requests, 12 integrity checks, 60 overrides, and 1,200 other API requests per 60-second window. Health checks are exempt. A limited request receives HTTP 429 and `Retry-After`. JSON envelopes are capped at 32 KiB, and message text at 8 KiB UTF-8.
 
 Serve the production frontend and API through the same HTTPS origin. The frontend CSP permits same-origin API calls and compiled assets. See the [security review](docs/05-review/security-review.md) for the reviewed controls, residual advisories, and before/after corpus evidence.
+
+### Stage 6 runnable release
+
+Populate the ignored local `.env` from `.env.example`, then run `docker compose up -d --build --wait`. Open `http://127.0.0.1:8080` and sign in with the synthetic analyst account. The [deployment guide](docs/06-ship/deployment.md) covers the Render and Neon setup, demo seed and smoke scripts.

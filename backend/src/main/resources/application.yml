@@ -22,6 +22,7 @@ management:
   endpoints.web.exposure.include: health
   endpoint.health.show-details: never
 server:
+  port: ${PORT:8080}
   forward-headers-strategy: none
   max-http-request-header-size: 8KB
   error:

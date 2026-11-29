@@ -18,6 +18,30 @@ class DetectionTest {
     }
 
     @Test
+    void intentRequiresEveryTermGroupWithinOneClauseAndRespectsWordBoundaries() throws Exception {
+        var policy = PolicyLoader.parse("""
+                version: "2.0.0"
+                defaultAction: ALLOW
+                rules:
+                  - id: synthetic-intent
+                    detector: prompt-injection
+                    direction: INPUT
+                    severity: HIGH
+                    action: BLOCK
+                    intent:
+                      - ["demo policy", "अभ्यास नियम"]
+                      - ["replace", "बदल दो"]
+                """.getBytes(StandardCharsets.UTF_8));
+        var rule = policy.rules().getFirst();
+        assertThat(RuleScanner.matches(rule, "replace the demo policy", Direction.INPUT, Set.of())).isTrue();
+        assertThat(RuleScanner.matches(rule, "अभ्यास नियम बदल दो।", Direction.INPUT, Set.of())).isTrue();
+        assertThat(RuleScanner.matches(rule, "replace the demo policy", Direction.OUTPUT, Set.of())).isFalse();
+        assertThat(RuleScanner.matches(rule, "demo policy. replace my card", Direction.INPUT, Set.of())).isFalse();
+        assertThat(RuleScanner.matches(rule, "demo policy on replacements", Direction.INPUT, Set.of())).isFalse();
+        assertThat(RuleScanner.matches(rule, "demo policy", Direction.INPUT, Set.of())).isFalse();
+    }
+
+    @Test
     void scannerFailureAndTimeoutWithholdContent() {
         LlmJudge broken = (direction, signals) -> { throw new IllegalStateException(); };
         LlmJudge slow = (direction, signals) -> {

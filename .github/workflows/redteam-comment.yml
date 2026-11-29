@@ -1,0 +1,113 @@
+name: Report red-team results on PRs
+on:
+  workflow_run:
+    workflows: [Red-team quality gate]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  comment:
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      # This job runs on the default branch and never checks out or executes PR code.
+      - name: Find the current PR and fetch the metrics artifact as data
+        run: |
+          run_id=$(jq -er '.workflow_run.id' "$GITHUB_EVENT_PATH")
+          head=$(jq -er '.workflow_run.head_sha' "$GITHUB_EVENT_PATH")
+          head_repo=$(jq -er '.workflow_run.head_repository.id' "$GITHUB_EVENT_PATH")
+          selector=$(jq -er '.workflow_run | .head_repository.owner.login + ":" + .head_branch' "$GITHUB_EVENT_PATH")
+          pr=$(gh api -X GET "repos/$GITHUB_REPOSITORY/pulls" -f state=open -f head="$selector" \
+            | jq --arg sha "$head" --argjson repo "$head_repo" -r '[.[] | select(.head.sha == $sha and .head.repo.id == $repo) | .number] | if length == 1 then .[0] else empty end')
+          if [ -z "$pr" ]; then
+            echo 'No open pull request matches this run revision.'
+            exit 0
+          fi
+          printf 'PR_NUMBER=%s\n' "$pr" >> "$GITHUB_ENV"
+          artifact_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/artifacts?name=bankguard-redteam" \
+            --jq '.artifacts[] | select(.expired == false and .size_in_bytes <= 5000000) | .id')
+          if [[ "$artifact_id" =~ ^[0-9]+$ ]]; then
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact_id/zip" > "$RUNNER_TEMP/bankguard.zip"
+          fi
+      - name: Render safe metrics and post a comment
+        if: env.PR_NUMBER != ''
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          import re
+          from zipfile import BadZipFile, ZipFile
+
+          tmp = Path(os.environ["RUNNER_TEMP"])
+          event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())["workflow_run"]
+          banner = "<!-- bankguard-redteam -->"
+          conclusion = event.get("conclusion")
+          label = "Passed" if conclusion == "success" else "Did not pass"
+          rows = [banner, "### BankGuard synthetic red-team results", "", f"Quality gate: **{label}**.", ""]
+          archive = tmp / "bankguard.zip"
+
+          def count(value):
+              if type(value) is not int or not 0 <= value <= 1_000_000:
+                  raise ValueError("invalid count")
+              return value
+
+          def percent(value):
+              if value is None:
+                  return "—"
+              if type(value) not in {float, int} or not 0 <= value <= 1:
+                  raise ValueError("invalid percentage")
+              return f"{value:.1%}"
+
+          if archive.exists() and archive.stat().st_size <= 5_000_000:
+              try:
+                  with ZipFile(archive) as zipped:
+                      entry = zipped.getinfo("latest.json")
+                      if entry.file_size > 2_000_000:
+                          raise ValueError("report too large")
+                      metrics = json.loads(zipped.read(entry))["metrics"]
+                  attacks = count(metrics["attackTotal"])
+                  correct = count(metrics["attackExact"])
+                  fp = count(metrics["benignFalsePositives"])
+                  benign = count(metrics["benignObserved"])
+                  p95 = metrics["latencyMs"]["ALL"]["p95"]
+                  if p95 is not None and (type(p95) not in {float, int} or not 0 <= p95 <= 120000):
+                      raise ValueError("invalid latency")
+                  categories = metrics["categories"]
+                  if not isinstance(categories, dict) or len(categories) > 100:
+                      raise ValueError("invalid categories")
+                  table = ["| Category | Precision | Recall | F1 |", "| --- | ---: | ---: | ---: |"]
+                  for category, values in sorted(categories.items()):
+                      if not re.fullmatch(r"[a-z0-9-]{1,50}", category):
+                          raise ValueError("invalid category")
+                      table.append(f"| {category} | {percent(values['precision'])} | "
+                                   f"{percent(values['recall'])} | {percent(values['f1'])} |")
+                  rows += [f"Exact attack recall {percent(correct / attacks if attacks else None)} ({correct}/{attacks}).",
+                           f"Benign false positives {fp}/{benign}. API errors {count(metrics['errors'])}.",
+                           f"Local HTTP p95 {p95 if p95 is not None else '—'} ms.", "", *table]
+              except (BadZipFile, KeyError, TypeError, ValueError, OSError):
+                  rows.append("The run did not produce a valid metrics report.")
+          else:
+              rows.append("The run did not produce an available metrics report.")
+
+          run_id = int(event["id"])
+          repository = os.environ["GITHUB_REPOSITORY"]
+          rows += ["", f"[Workflow run](https://github.com/{repository}/actions/runs/{run_id})"]
+          (tmp / "bankguard-comment.md").write_text("\n".join(rows) + "\n")
+          PY
+          old=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- bankguard-redteam -->"))) | .id' \
+            | tail -1)
+          if [ -n "$old" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$old" \
+              -F "body=@$RUNNER_TEMP/bankguard-comment.md" --silent
+          else
+            gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/bankguard-comment.md"
+          fi

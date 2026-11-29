@@ -1,0 +1,58 @@
+name: Red-team quality gate
+on:
+  pull_request:
+  schedule:
+    - cron: '20 20 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - name: Generate ephemeral synthetic credentials
+        run: |
+          umask 077
+          for name in POSTGRES_PASSWORD BANKGUARD_DB_PASSWORD BANKGUARD_API_KEY BANKGUARD_JWT_SECRET \
+                      BANKGUARD_ADMIN_PASSWORD BANKGUARD_ANALYST_PASSWORD; do
+            value=$(openssl rand -hex 32)
+            echo "::add-mask::$value"
+            printf '%s=%s\n' "$name" "$value" >> "$RUNNER_TEMP/bankguard.env"
+          done
+          printf '%s\n' BANKGUARD_ANALYST_USERNAME=demo-analyst >> "$RUNNER_TEMP/bankguard.env"
+      - name: Run the synthetic corpus via Compose
+        run: |
+          set -a
+          source "$RUNNER_TEMP/bankguard.env"
+          set +a
+          docker compose --env-file "$RUNNER_TEMP/bankguard.env" up -d --build --wait
+          python3 redteam/run.py --url http://127.0.0.1:8080/api --reports "$RUNNER_TEMP/redteam"
+      - name: Enforce documented thresholds
+        run: python3 redteam/gate.py "$RUNNER_TEMP/redteam/latest.json"
+      - name: Add metrics to run summary
+        if: always()
+        run: |
+          if [ -s "$RUNNER_TEMP/redteam/latest.md" ]; then
+            cat "$RUNNER_TEMP/redteam/latest.md" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'No report was produced. Check the stack startup and evaluator steps.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: ${{ !cancelled() }}
+        with:
+          name: bankguard-redteam
+          path: ${{ runner.temp }}/redteam/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Stop the disposable stack
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/bankguard.env" ]; then
+            docker compose --env-file "$RUNNER_TEMP/bankguard.env" down --volumes
+          fi
