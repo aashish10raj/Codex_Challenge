@@ -59,6 +59,13 @@ The example adds two rules to the mandatory built-in protections. A rule selects
             "type": "array", "minItems": 1, "maxItems": 16,
             "items": {"type": "string", "minLength": 1, "maxLength": 128}
           },
+          "intent": {
+            "type": "array", "minItems": 2, "maxItems": 3,
+            "items": {
+              "type": "array", "minItems": 1, "maxItems": 16,
+              "items": {"type": "string", "minLength": 1, "maxLength": 128}
+            }
+          },
           "direction": {
             "enum": ["INPUT", "OUTPUT", "BOTH"]
           },
@@ -77,4 +84,4 @@ The example adds two rules to the mandatory built-in protections. A rule selects
 
 ## Runtime reload
 
-The bundled detection policy supplies the baseline phrases. Set `BANKGUARD_POLICY_FILE` to a local overlay YAML path, using a distinct version and rule IDs. Spring polls the file every second. Replace it atomically and increment its version when editing. Invalid changes make new scans unavailable until a valid file is loaded. Requests already in progress finish under their pinned snapshot. Optional `patterns` are literal alternatives in the lexical view. A rule with no patterns selects an existing detector signal. Reserve the `core-` ID prefix for built-ins.
+The bundled detection policy supplies the baseline phrases. Set `BANKGUARD_POLICY_FILE` to a local overlay YAML path, using a distinct version and rule IDs. Spring polls the file every second. Replace it atomically and increment its version when editing. Invalid changes make new scans unavailable until a valid file is loaded. Requests already in progress finish under their pinned snapshot. Optional `patterns` are literal alternatives in the lexical view. Optional `intent` matches when each term group has a whole-word or phrase match in the same clause. Either a literal pattern or the intent can match a rule. A rule with neither selects an existing detector signal. Intent and literal patterns are unavailable for REDACT rules because they do not identify redaction spans. Reserve the `core-` ID prefix for built-ins.

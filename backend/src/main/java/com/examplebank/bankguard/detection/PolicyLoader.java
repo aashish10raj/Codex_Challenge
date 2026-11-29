@@ -42,24 +42,34 @@ public final class PolicyLoader {
         var ids = new HashSet<String>();
         var rules = new ArrayList<Rule>();
         for (Object entry : list) {
-            if (!(entry instanceof Map<?,?> m) || !Set.of("id","detector","direction","severity","action","patterns")
+            if (!(entry instanceof Map<?,?> m) || !Set.of("id","detector","direction","severity","action","patterns","intent")
                     .containsAll(m.keySet())) throw invalid();
             String id = string(m,"id"), detector = string(m,"detector"), direction = string(m,"direction");
             if (!id.matches("[a-z][a-z0-9-]{0,47}") || id.startsWith("core-") || !ids.add(id)
                     || !DETECTORS.contains(detector) || !Set.of("INPUT","OUTPUT","BOTH").contains(direction)) throw invalid();
             Action action = Action.valueOf(string(m,"action"));
-            List<String> patterns = new ArrayList<>();
-            if (m.containsKey("patterns")) {
-                if (!(m.get("patterns") instanceof List<?> terms) || terms.isEmpty() || terms.size() > 16) throw invalid();
-                for (Object term : terms) {
-                    if (!(term instanceof String s) || s.isBlank() || s.length() > 128) throw invalid();
-                    patterns.add(Normalizer.lexical(java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFKC)));
-                }
+            List<String> patterns = m.containsKey("patterns") ? terms(m.get("patterns")) : List.of();
+            List<List<String>> intent = new ArrayList<>();
+            if (m.containsKey("intent")) {
+                if (!(m.get("intent") instanceof List<?> groups) || groups.size() < 2 || groups.size() > 3)
+                    throw invalid();
+                for (Object group : groups) intent.add(terms(group));
             }
-            if (action == Action.REDACT && (!REDACTABLE.contains(detector) || !patterns.isEmpty())) throw invalid();
-            rules.add(new Rule(id, detector, direction, Severity.valueOf(string(m,"severity")), action, patterns));
+            if (action == Action.REDACT && (!REDACTABLE.contains(detector) || !patterns.isEmpty() || !intent.isEmpty()))
+                throw invalid();
+            rules.add(new Rule(id, detector, direction, Severity.valueOf(string(m,"severity")), action, patterns, intent));
         }
         return new Snapshot(version, rules);
+    }
+
+    private static List<String> terms(Object value) {
+        if (!(value instanceof List<?> terms) || terms.isEmpty() || terms.size() > 16) throw invalid();
+        List<String> normalized = new ArrayList<>(terms.size());
+        for (Object term : terms) {
+            if (!(term instanceof String text) || text.isBlank() || text.length() > 128) throw invalid();
+            normalized.add(Normalizer.lexical(java.text.Normalizer.normalize(text.strip(), java.text.Normalizer.Form.NFKC)));
+        }
+        return normalized;
     }
 
     private static String string(Map<?,?> map, String key) {

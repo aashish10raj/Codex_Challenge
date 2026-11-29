@@ -41,6 +41,8 @@ Open `http://127.0.0.1:8080` and sign in with your local analyst account. The sa
 
 ### Red-team results
 
+The current intent rules pass the unchanged corpus quality gate with **136/136** exact attack decisions, **0/50** benign false positives, and zero API errors. This is a regression measurement on the corpus that informed the rule changes. [Current report](redteam/reports/latest.md)
+
 These are the saved Stage 5 after-hardening results on the synthetic corpus. HTTP latency measures sequential loopback requests across the measured endpoints. It is separate from the dashboard's server-side screening metric. [Full report](redteam/reports/stage-5/after.md) · [Before and after](redteam/reports/stage-5/comparison.md)
 
 | Measure | Observed |

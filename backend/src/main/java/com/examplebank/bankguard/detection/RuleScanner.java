@@ -2,12 +2,17 @@ package com.examplebank.bankguard.detection;
 
 import com.examplebank.bankguard.domain.*;
 import java.util.*;
+import java.util.regex.Pattern;
 
 public final class RuleScanner {
+    private static final Pattern CLAUSE_BREAK = Pattern.compile("[.!?।]++");
     public enum Severity { LOW, MEDIUM, HIGH, CRITICAL }
     public record Rule(String id, String detector, String direction, Severity severity, Action action,
-                       List<String> patterns) {
-        public Rule { patterns = List.copyOf(patterns); }
+                       List<String> patterns, List<List<String>> intent) {
+        public Rule {
+            patterns = List.copyOf(patterns);
+            intent = intent.stream().map(List::copyOf).toList();
+        }
     }
     public record Snapshot(String version, List<Rule> rules) {
         public Snapshot { rules = List.copyOf(rules); }
@@ -16,8 +21,26 @@ public final class RuleScanner {
     // Alternatives are bounded literal substrings, never executable policy-supplied regex.
     static boolean matches(Rule rule, String lexical, Direction direction, Set<String> signals) {
         if (!rule.direction().equals("BOTH") && !rule.direction().equals(direction.name())) return false;
-        return rule.patterns().isEmpty() ? signals.contains(rule.detector())
-                : rule.patterns().stream().anyMatch(lexical::contains);
+        if (rule.patterns().isEmpty() && rule.intent().isEmpty()) return signals.contains(rule.detector());
+        if (rule.patterns().stream().anyMatch(lexical::contains)) return true;
+        return !rule.intent().isEmpty() && CLAUSE_BREAK.splitAsStream(lexical).anyMatch(clause ->
+                rule.intent().stream().allMatch(group ->
+                        group.stream().anyMatch(term -> containsTerm(clause, term))));
+    }
+
+    private static boolean containsTerm(String clause, String term) {
+        for (int start = clause.indexOf(term); start >= 0; start = clause.indexOf(term, start + 1)) {
+            int end = start + term.length();
+            if ((start == 0 || !wordCharacter(clause.codePointBefore(start)))
+                    && (end == clause.length() || !wordCharacter(clause.codePointAt(end)))) return true;
+        }
+        return false;
+    }
+
+    private static boolean wordCharacter(int codePoint) {
+        int kind = Character.getType(codePoint);
+        return Character.isLetterOrDigit(codePoint) || kind == Character.NON_SPACING_MARK
+                || kind == Character.COMBINING_SPACING_MARK || kind == Character.ENCLOSING_MARK;
     }
 
     static int contextScore(String lexical) {
