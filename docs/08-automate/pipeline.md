@@ -17,6 +17,15 @@
 | [Live health](../../.github/workflows/health.yml) | Manual dispatch and daily at 03:15 UTC (08:45 IST). Checks public `/health`, then signs in and calls backend `/v1/audit/verify` through the frontend's `/api` proxy. The job fails if health, authentication or integrity fails. |
 | [Dependabot](../../.github/dependabot.yml) | Weekly updates for Maven, npm and GitHub Actions. Review upgrades through the same PR flow. |
 
+## Chat latency on CI
+
+The backend reports p95 for the concurrent chat test. Every run still checks exactly 1,100 new audit events, a valid chain, and cursor pagination. Shared-runner wall-clock time varies. The separate 50 ms local limit is enforced when explicitly requested on an idle machine with Docker and Java 21. From `backend/` run:
+
+```sh
+./mvnw -Dtest=FoundationTest#SEC_05_verifiesAuditAcrossFetchBatchesAndMeasuresChatLatency \
+  -Dbankguard.assertLocalChatLatency=true test
+```
+
 ## Schedules and configuration
 
 GitHub runs cron workflows from the default branch. Enable Actions, choose the required PR checks in branch protection and keep third-party actions pinned by full commit SHA. No separate Codex scheduled task is configured. BankGuard's in-process integrity job also runs while its backend is up.

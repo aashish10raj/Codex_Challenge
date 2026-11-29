@@ -53,12 +53,12 @@ jobs:
         run: |
           ./mvnw -B -ntp dependency:list -DoutputFile="$RUNNER_TEMP/maven-deps.txt"
           python3 ../scripts/maven-audit.py "$RUNNER_TEMP/maven-deps.txt"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: ${{ !cancelled() }}
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: ${{ success() || (!cancelled() && hashFiles('backend/target/site/jacoco/index.html') != '') }}
         with:
           name: backend-coverage
           path: backend/target/site/jacoco/
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 14
 
   frontend:
