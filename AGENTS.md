@@ -67,6 +67,10 @@ The repository owner commits manually. Use Conventional Commits and keep each co
 
 Select a model appropriate to the task and record the reason for the choice. Distinguish planned effort from observed settings. Mark unavailable settings as unknown.
 
-## Review guidelines
+## Code Review Rules
+
+### Review guidelines
 
 For `@codex review`, flag any PII or secret in logs, code, or tests. Check for SQL injection, regex denial of service (ReDoS), missing authorisation checks, and fail-open behaviour in either screening direction. Flag detection changes without tests and any edit to an applied migration.
+
+Flag automation that gives pull-request code access to release or monitoring secrets. Check that every gate reports its measured denominator, and flag changes that silently lower the accepted red-team thresholds.

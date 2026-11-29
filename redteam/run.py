@@ -141,8 +141,8 @@ def main():
     args = parser.parse_args()
     url = urlparse(args.url)
     if (url.scheme != "http" or url.hostname not in {"localhost", "127.0.0.1", "::1"}
-            or url.path not in {"", "/"} or url.username or url.password or url.query or url.fragment):
-        parser.error("--url must be a loopback HTTP origin")
+            or url.path.rstrip("/") not in {"", "/api"} or url.username or url.password or url.query or url.fragment):
+        parser.error("--url must be a loopback HTTP origin, optionally ending in /api")
     key, username, password = (os.getenv(name) for name in
                                ("BANKGUARD_API_KEY", "BANKGUARD_ANALYST_USERNAME", "BANKGUARD_ANALYST_PASSWORD"))
     if not all((key, username, password)):

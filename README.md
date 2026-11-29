@@ -62,17 +62,17 @@ These are the saved Stage 5 after-hardening results on the synthetic corpus. HTT
 | Playground and audit UI | React, TypeScript, Vite |
 | Deployment | Docker, Docker Compose, nginx |
 | Verification | JUnit, PostgreSQL Testcontainers, Vitest, Playwright |
-| CI | GitHub Actions planned for Automate |
+| CI | GitHub Actions and Dependabot |
 
 ### Limitations and roadmap
 
 - The input results miss many paraphrases. The multilingual corpus uses related synthetic variants, and the output slice covers contacts rather than span-level financial identifier recall. [Known limitations](docs/04-test/known-limitations.md)
 - A database owner who rewrites both the audit rows and the chain head can defeat local verification. Independent checkpoints would cover that threat. [Security review](docs/05-review/security-review.md)
-- Next, deploy the verified release, add GitHub Actions for repeatable checks, and broaden evaluation with independently written cases. Real bank integrations and external audit anchoring remain future work.
+- Next, deploy the verified release, activate the GitHub workflows, and broaden evaluation with independently written cases. Real bank integrations and external audit anchoring remain future work.
 
 ## Status
 
-The local Compose release and synthetic smoke checks are verified. Public deployment and GitHub Actions remain pending. See the [seven-day plan](docs/00-timeline.md), [evidence pack](evidence/EVIDENCE_PACK.md), and [Codex log](evidence/codex-log.md).
+The local Compose release and synthetic smoke checks are verified. Public deployment and hosted workflow runs remain pending. [Automation pipeline](docs/08-automate/pipeline.md) See the [seven-day plan](docs/00-timeline.md), [evidence pack](evidence/EVIDENCE_PACK.md), and [Codex log](evidence/codex-log.md).
 
 ### Stage 3A backend foundation
 

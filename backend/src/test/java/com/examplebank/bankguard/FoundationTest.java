@@ -95,8 +95,8 @@ class FoundationTest extends PostgresIntegrationTest {
         assertThat(http.postForEntity(endpoint, new HttpEntity<>(reason, analyst), JsonNode.class).getStatusCode())
                 .isEqualTo(HttpStatus.CONFLICT);
 
-        try (var owner = java.sql.DriverManager.getConnection(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(),
-                POSTGRES.getPassword());
+        try (var owner = java.sql.DriverManager.getConnection(database().url(), database().owner(),
+                database().password());
              var change = owner.prepareStatement("UPDATE audit_event SET reason = ? WHERE id = ?")) {
             change.setObject(2, java.util.UUID.fromString(annotation.getBody().path("id").asText()));
             change.setString(1, "RULE_MISMATCH");

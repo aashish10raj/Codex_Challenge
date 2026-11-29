@@ -1,0 +1,96 @@
+name: Release
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions: {}
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        component: [backend, frontend]
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - name: Build and publish tagged Docker image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMPONENT: ${{ matrix.component }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9]+([.-][a-zA-Z0-9]+)*)?$ ]]
+          image="ghcr.io/${GITHUB_REPOSITORY,,}/bankguard-$COMPONENT"
+          docker build --tag "$image:$TAG" "$COMPONENT"
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "$image:$TAG"
+          docker logout ghcr.io
+
+  notes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: images
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - name: Assemble release notes from commit subjects
+        run: |
+          previous=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.draft == false) | .tag_name' | awk -v tag="$TAG" '$0 != tag && /^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$/ && !found { print; found=1 }')
+          if [ -n "$previous" ]; then
+            gh api --paginate "repos/$GITHUB_REPOSITORY/compare/$previous...$TAG?per_page=100" \
+              --jq '.commits[].commit.message | split("\n")[0]' > "$RUNNER_TEMP/subjects.txt"
+          else
+            gh api --paginate "repos/$GITHUB_REPOSITORY/commits?sha=$TAG&per_page=100" \
+              --jq '.[].commit.message | split("\n")[0]' > "$RUNNER_TEMP/subjects.txt"
+          fi
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          import re
+
+          temp = Path(os.environ["RUNNER_TEMP"])
+          groups = {}
+          for subject in (temp / "subjects.txt").read_text().splitlines():
+              match = re.fullmatch(r"([a-z]+)(?:\(([^)]+)\))?(!)?:\s+(.+)", subject)
+              if match:
+                  kind, scope, breaking, description = match.groups()
+                  heading = "Breaking changes" if breaking else {
+                      "feat": "Features", "fix": "Fixes", "perf": "Performance",
+                      "docs": "Documentation", "security": "Security",
+                  }.get(kind, "Maintenance")
+                  text = f"{scope}: {description}" if scope else description
+              else:
+                  heading, text = "Other changes", subject
+              text = re.sub(r"([\\`*_{}\[\]<>|@])", r"\\\1", text)
+              groups.setdefault(heading, []).append("- " + text)
+
+          lines = []
+          for heading in ("Breaking changes", "Features", "Fixes", "Security", "Performance",
+                          "Documentation", "Maintenance", "Other changes"):
+              if heading in groups:
+                  lines += [f"## {heading}", "", *groups[heading], ""]
+          lines += ["## Docker images", ""]
+          base = "ghcr.io/" + os.environ["GITHUB_REPOSITORY"].lower()
+          for component in ("backend", "frontend"):
+              lines.append(f"- `{base}/bankguard-{component}:{os.environ['TAG']}`")
+          (temp / "release.md").write_text("\n".join(lines) + "\n")
+          PY
+      - name: Publish GitHub release
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file "$RUNNER_TEMP/release.md"
+          else
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
+              --title "BankGuard $TAG" --notes-file "$RUNNER_TEMP/release.md"
+          fi

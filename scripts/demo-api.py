@@ -98,13 +98,20 @@ def seed(api):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("smoke", "seed"))
+    parser.add_argument("command", choices=("smoke", "seed", "audit-health"))
     parser.add_argument("url")
     args = parser.parse_args()
     try:
         api = DemoApi(args.url)
         if args.command == "seed":
             seed(api)
+        elif args.command == "audit-health":
+            verify_health(api)
+            token = api.login("ANALYST")
+            result = api.request("/api/v1/audit/verify", token=token)
+            if result.get("valid") is not True:
+                raise ValueError("Audit chain verification failed.")
+            print("Live health and audit chain checks passed.")
         else:
             # Probe before login so an unhealthy service is reported directly.
             verify_health(api)

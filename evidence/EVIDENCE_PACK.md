@@ -13,7 +13,7 @@ This index ties build requests to repository artifacts and checks. Use the [Code
 | 05 Review | Review and harden against the threat model, scan dependencies and source, and rerun the same corpus. I supplied PR review feedback on card detection and benign warning scoring. | GPT-6 (Codex) on the card review fix and GPT-6.2 Sol (Codex) on the broader hardening and scoring fix. Effort unknown for both. Security review needed code and runtime evidence, followed by targeted regressions. | [Security review](../docs/05-review/security-review.md), [before/after comparison](../redteam/reports/stage-5/comparison.md), [card regression](../backend/src/test/java/com/examplebank/bankguard/detection/DetectionTest.java), and [scoring regression](../redteam/test_run.py). | No manual edits recorded. Codex implemented both supplied review fixes. | Not recorded |
 | 06 Ship | Package the Compose release, secure the production profile, seed synthetic data, and prepare a public deployment. | GPT-6.2 Sol (Codex), effort unknown. Container wiring was checked against a fresh PostgreSQL volume and the proxied API. | [Compose release](../docker-compose.yml), [deployment guide](../docs/06-ship/deployment.md), [seed script](../scripts/seed-demo.sh), and [smoke script](../scripts/smoke-test.sh). Local release verified. Public hosting pending. | Not recorded | Not recorded |
 | 07 Document and Operate | Extend the README with measured results and setup. Write the demo, evidence pack, and scorecard. | GPT-6.2 Sol (Codex), effort unknown. The work required reconciling the published reports, runtime instructions and evidence log. | [README](../README.md), [demo](../docs/DEMO.md), this evidence pack, and [self-assessment](scorecard.md). The release and operator steps are in the deployment guide. | Not recorded | Not recorded |
-| 08 Automate | The timeline calls for repeatable GitHub Actions checks. Stage 8 implementation is pending. | Not recorded | [Planned automation](../docs/00-timeline.md). The application already has an integrity job, which is separate from Codex scheduling and CI. | Not recorded | Not recorded |
+| 08 Automate | The timeline calls for repeatable GitHub Actions checks. Requested CI, red-team gates, release publishing, live health checks, dependency updates and a repository skill. | GPT-6.2 Sol (Codex), effort unknown. The work combined CI configuration and verification with an isolated PR reporting boundary. | [Automation pipeline](../docs/08-automate/pipeline.md), [workflow definitions](../.github/workflows), and [red-team skill](../.agents/skills/redteam-run/SKILL.md). Hosted runs are pending. | Not recorded | Not recorded |
 
 ## Model and reasoning effort summary
 
@@ -29,9 +29,9 @@ The records show the model names and the reason for each task choice. There is n
 | Feature | Evidence |
 | --- | --- |
 | `AGENTS.md` | Applied contributor guidance for synthetic data, fail-closed screening, tests, and review. [Instructions](../AGENTS.md) |
-| Skills | No skill use is recorded for the repository stages covered here. |
+| Skills | Used the OpenAI docs and skill-creator guidance in Stage 8 to build [$redteam-run](../.agents/skills/redteam-run/SKILL.md). |
 | `@codex review` | The owner supplied the card-boundary and benign-warning findings. Codex added regressions for both. [Review history in the log](codex-log.md) |
-| GitHub Actions | Planned for Stage 8. Workflow results are pending. [Workflow directory](../.github/workflows) |
+| GitHub Actions | Configured in Stage 8. Hosted results are pending. [Workflow directory](../.github/workflows) |
 | Codex scheduled tasks | No Codex task is recorded. The [in-application integrity job](../backend/src/main/java/com/examplebank/bankguard/audit/IntegrityJob.java) runs as part of BankGuard. |
 
 ## Reflection

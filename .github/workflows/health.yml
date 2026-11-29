@@ -1,0 +1,31 @@
+name: Live health and audit integrity
+on:
+  schedule:
+    - cron: '15 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - name: Verify the deployed health and audit chain
+        env:
+          BANKGUARD_LIVE_URL: ${{ vars.BANKGUARD_LIVE_URL }}
+          BANKGUARD_ANALYST_USERNAME: ${{ secrets.BANKGUARD_MONITOR_ANALYST_USERNAME }}
+          BANKGUARD_ANALYST_PASSWORD: ${{ secrets.BANKGUARD_MONITOR_ANALYST_PASSWORD }}
+        run: |
+          case "$BANKGUARD_LIVE_URL" in
+            https://*) ;;
+            *) echo '::error::Set BANKGUARD_LIVE_URL to the deployed HTTPS frontend origin.'; exit 1 ;;
+          esac
+          if ! python3 scripts/demo-api.py audit-health "$BANKGUARD_LIVE_URL"; then
+            echo '::error::Live readiness, monitor authentication, or audit integrity failed.'
+            exit 1
+          fi
