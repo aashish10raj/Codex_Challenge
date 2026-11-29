@@ -176,6 +176,10 @@ class FoundationTest extends PostgresIntegrationTest {
 
     @Test
     void healthIncludesPostgres() {
+        var readiness = http.getForEntity("/health", JsonNode.class);
+        assertThat(readiness.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(readiness.getBody().size()).isEqualTo(1);
+        assertThat(readiness.getBody().path("status").asText()).isEqualTo("UP");
         var result = http.getForEntity("/actuator/health", JsonNode.class);
         assertThat(result.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(result.getBody().path("status").asText()).isEqualTo("UP");

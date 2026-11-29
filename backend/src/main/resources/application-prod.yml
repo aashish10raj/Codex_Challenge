@@ -1,0 +1,20 @@
+spring:
+  datasource:
+    url: ${BANKGUARD_DB_URL}
+    hikari:
+      maximum-pool-size: 4
+      minimum-idle: 0
+      connection-timeout: 3000
+management:
+  endpoints:
+    access:
+      default: none
+    web:
+      exposure:
+        exclude: "*"
+server:
+  forward-headers-strategy: native
+  tomcat:
+    remoteip:
+      protocol-header: x-forwarded-proto
+      internal-proxies: '${BANKGUARD_TRUSTED_PROXY_PATTERN:10\..*|172\.(1[6-9]|2[0-9]|3[01])\..*|192\.168\..*}'

@@ -5,6 +5,22 @@ info:
   description: "Example Bank synthetic demo. All responses use Cache-Control no-store. Errors contain only a stable code and server-generated request ID. Render replies as plain text and show a fixed warning for any WARN action."
 security: [{"bearerAuth":[]}]
 paths:
+  /health:
+    get:
+      operationId: getHealth
+      summary: Check policy and database readiness
+      security: []
+      responses:
+        "200":
+          description: Ready
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: {const: UP}
+        "503": {"$ref":"#/components/responses/E503"}
   /v1/screen/input:
     post:
       operationId: "screenInput"

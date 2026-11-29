@@ -48,7 +48,7 @@ public class RequestLimits extends OncePerRequestFilter {
             return;
         }
         String path = request.getServletPath();
-        if (!"/actuator/health".equals(path)) {
+        if (!"/actuator/health".equals(path) && !"/health".equals(path)) {
             long retryAfter = retryAfter(group(path));
             if (retryAfter > 0) {
                 response.setHeader("Retry-After", Long.toString(retryAfter));

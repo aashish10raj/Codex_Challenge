@@ -1,0 +1,56 @@
+services:
+  postgres:
+    build:
+      context: ./backend
+      dockerfile: dev/postgres.Dockerfile
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-bankguard}
+      POSTGRES_USER: ${POSTGRES_USER:-bankguard}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      BANKGUARD_DB_PASSWORD: ${BANKGUARD_DB_PASSWORD:?Set BANKGUARD_DB_PASSWORD}
+    volumes:
+      - bankguard_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build: ./backend
+    environment:
+      BANKGUARD_DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-bankguard}
+      POSTGRES_USER: ${POSTGRES_USER:-bankguard}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      BANKGUARD_DB_PASSWORD: ${BANKGUARD_DB_PASSWORD:?Set BANKGUARD_DB_PASSWORD}
+      BANKGUARD_JWT_SECRET: ${BANKGUARD_JWT_SECRET:?Set BANKGUARD_JWT_SECRET}
+      BANKGUARD_API_KEY: ${BANKGUARD_API_KEY:?Set BANKGUARD_API_KEY}
+      BANKGUARD_ADMIN_USERNAME: ${BANKGUARD_ADMIN_USERNAME:-demo-admin}
+      BANKGUARD_ADMIN_PASSWORD: ${BANKGUARD_ADMIN_PASSWORD:?Set BANKGUARD_ADMIN_PASSWORD}
+      BANKGUARD_ANALYST_USERNAME: ${BANKGUARD_ANALYST_USERNAME:-demo-analyst}
+      BANKGUARD_ANALYST_PASSWORD: ${BANKGUARD_ANALYST_PASSWORD:?Set BANKGUARD_ANALYST_PASSWORD}
+      BANKGUARD_DEMO_BYPASS_ENABLED: ${BANKGUARD_DEMO_BYPASS_ENABLED:-false}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:${BANKGUARD_WEB_PORT:-8080}:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  bankguard_data: {}
